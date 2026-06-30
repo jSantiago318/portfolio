@@ -1,0 +1,2059 @@
+this <!DOCTYPE html>
+<html lang="en">
+<!--
+=====================================================================================
+  niu-note  —  PLAIN-PROSE + STRUCTURE-BY-TAP  —  CRT phosphor terminal notes + tracker
+=====================================================================================
+
+  WHAT THIS IS
+  ------------
+  A single, self-contained app.html (sibling to index.html). No build step — just open
+  it in a browser (double-click). Loads force-graph@1.43.5 + marked@12.0.2 from jsdelivr
+  (same CDNs as index.html) + Google Fonts. Persists everything to localStorage
+  (key: "niu-note:v2"). An internet connection is needed for the CDN scripts + fonts.
+
+  DESIGN PHILOSOPHY (the hard constraints)
+  ----------------------------------------
+    1. NOTES ARE PLAIN PROSE. Each note is a free-writing surface. Enter = a newline.
+       No blocks, no outline nesting, no Tab-indent, no required syntax. Markdown is
+       SUPPORTED but never REQUIRED — you never have to type a symbol to get structure.
+    2. STRUCTURE IS ADDED BY TAP. A sticky touch toolbar inserts checkbox tasks,
+       headings, lists, links, tags, and pins. Keyboard shortcuts are optional extras.
+    3. CAPTURE IS INSTANT. A big quick-capture bar (and a floating + on mobile): type a
+       line, press Capture/Enter -> a new note (or appended to Today via a toggle).
+    4. TOUCH-FIRST. 44px+ tap targets, bottom nav on narrow screens, single column.
+
+  THE EDITOR PATTERN (robust, no contenteditable)
+  -----------------------------------------------
+    Each note stores RAW markdown. Read mode shows rendered markdown (marked). Tapping
+    the body swaps the rendered HTML for ONE auto-growing <textarea> holding the raw
+    text. Blur/Save re-renders. Links are wrapped (by tap, from a note-picker) as
+    [label](niu:noteId) and rendered as tappable phosphor spans. Tasks are "[ ] ..."
+    / "[x] ..." lines rendered as real checkboxes; ticking one anywhere updates the
+    Dashboard "Today" list. Tags are "#tag" tokens.
+
+  VIEWS
+  -----
+    Dashboard (home) | Note | Graph | All Notes/Search.  Top tabs on desktop; bottom
+    nav on mobile.
+
+  CODE MAP (search these section banners):
+    [THEME]      CSS tokens + CRT chrome (scanlines/vignette/flicker/glow), responsive
+    [STATE]      the store (notes, trackers, settings), localStorage load/save
+    [SEED]       believable first-run dataset (prose notes, habits, metrics)
+    [MD]         markdown render: ni:links, tasks, tags; helpers (escape, slug)
+    [LINKS]      link graph derivation (outgoing + backlinks) from raw bodies
+    [DASH]       dashboard: quick-capture, Today tasks, trackers strip, recent, search
+    [NOTE]       note view: title + prose editor (read<->edit), touch toolbar, picker
+    [GRAPH]      force-graph over the note store (glowing phosphor nodes)
+    [ALL]        all-notes / search list
+    [NAV]        view switching, top tabs + bottom nav, routing
+    [BOOT]       boot overlay, init order
+
+  TODO TOWARD REAL .md-FILE PERSISTENCE
+  -------------------------------------
+    * Replace the localStorage STORE with a loader/saver over real .md files via the
+      File System Access API (showDirectoryPicker) or Electron/Tauri fs. Each note ->
+      one <slug>.md with YAML front-matter (id, title, tags, pinned, created, updated).
+    * Trackers -> a trackers.json (or front-matter on a "Trackers" note); per-day logs
+      -> a daily ledger file. parseLinks() already derives the graph from bodies; keep
+      that as the link resolver when bodies become files.
+    * Export/import buttons to round-trip the whole vault as a .zip of .md + json.
+=====================================================================================
+-->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>niu-note — phosphor notes</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Share+Tech+Mono&family=VT323&display=swap">
+
+  <style>
+  /* ============================ [THEME] tokens (match index.html) ============================ */
+  :root {
+    --crt-bg:        #050805;
+    --crt-bg-soft:   #0a120a;
+    --crt-fg:        #33ff66;
+    --crt-fg-bright: #c8ffd0;
+    --crt-dim:       #1f7a3d;
+    --crt-faint:     #0e3b1f;
+    --crt-accent:    #7dffb0;
+    --crt-selected:  #d8ffe2;
+    --crt-selbg:     #1a5e33;
+    --crt-glow:      #33ff66;
+    --crt-amber:        #ffb000;
+    --crt-amber-bright: #ffe6b0;
+
+    --crt-font-ui:   'IBM Plex Mono', ui-monospace, monospace;
+    --crt-font-term: 'Share Tech Mono', monospace;
+    --crt-font-disp: 'VT323', monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #000;
+    color: var(--crt-fg);
+    font-family: var(--crt-font-ui);
+    overflow: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+  /* tap highlight off; we draw our own affordances */
+  * { -webkit-tap-highlight-color: transparent; }
+
+  /* outer matte around the "monitor" */
+  .bezel {
+    position: fixed; inset: 0;
+    padding: 10px;
+    background: radial-gradient(ellipse at center, #0b0f0b 0%, #050705 60%, #000 100%);
+    display: flex; flex-direction: column;
+  }
+  @media (max-width: 720px) { .bezel { padding: 0; } }
+
+  .terminal-window {
+    flex: 1;
+    display: flex; flex-direction: column;
+    border: 1px solid var(--crt-faint);
+    border-radius: 12px;
+    background: var(--crt-bg-soft);
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(0,0,0,0.8), 0 0 1px rgba(51,255,102,0.4);
+    min-height: 0;
+  }
+  @media (max-width: 720px) { .terminal-window { border-radius: 0; border: none; } }
+
+  /* ---- titlebar + top tabs ---- */
+  .terminal-titlebar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 12px;
+    background: linear-gradient(var(--crt-bg-soft), var(--crt-bg));
+    border-bottom: 1px solid var(--crt-faint);
+    color: var(--crt-dim);
+    font: 13px var(--crt-font-term);
+    text-shadow: 0 0 4px rgba(51,255,102,0.4);
+    flex-shrink: 0;
+  }
+  .terminal-titlebar .dots { display: flex; gap: 7px; }
+  .terminal-titlebar .dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--crt-faint); box-shadow: 0 0 4px currentColor;
+  }
+  .terminal-titlebar .dot.live { background: var(--crt-fg); color: var(--crt-fg); }
+  .terminal-titlebar .brand {
+    font-family: var(--crt-font-disp); font-size: 22px; line-height: 1;
+    color: var(--crt-fg); letter-spacing: 1px;
+  }
+  .terminal-titlebar .title {
+    margin-left: auto; letter-spacing: 1px;
+    text-shadow: -0.4px 0 0 rgba(255,0,40,0.30), 0.4px 0 0 rgba(0,180,255,0.30), 0 0 6px rgba(51,255,102,0.4);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* desktop top tabs */
+  .tabs {
+    display: flex; gap: 2px; align-items: stretch;
+    padding: 0 8px;
+    background: var(--crt-bg);
+    border-bottom: 1px solid var(--crt-faint);
+    flex-shrink: 0;
+  }
+  .tab {
+    appearance: none; background: transparent; border: none;
+    color: var(--crt-dim);
+    font: 14px var(--crt-font-term); letter-spacing: 1px;
+    padding: 10px 16px; cursor: pointer;
+    border-bottom: 2px solid transparent;
+    text-shadow: 0 0 5px rgba(51,255,102,0.25);
+    min-height: 44px;
+  }
+  .tab:hover { color: var(--crt-fg); }
+  .tab.active {
+    color: var(--crt-fg-bright);
+    border-bottom-color: var(--crt-fg);
+    text-shadow: 0 0 8px rgba(51,255,102,0.6);
+  }
+  .tab .badge {
+    display: inline-block; min-width: 18px; text-align: center;
+    margin-left: 6px; padding: 0 5px; border-radius: 9px;
+    font-size: 11px; color: var(--crt-amber);
+    border: 1px solid var(--crt-faint);
+  }
+
+  /* ---- main screen area ---- */
+  .screen-body {
+    position: relative; flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  .crt-screen {
+    position: relative; flex: 1; min-height: 0; min-width: 0;
+    background: radial-gradient(ellipse at center, #07120b 0%, var(--crt-bg) 70%);
+    color: var(--crt-fg);
+    overflow: hidden;
+    box-shadow: inset 0 0 140px rgba(0,0,0,0.7), inset 0 0 8px rgba(51,255,102,0.12);
+    animation: crt-jitter 9s steps(40) infinite;
+  }
+  /* scanline + vignette + flicker overlays (pointer-events: none) */
+  .crt-screen::before, .crt-screen::after, .crt-flicker {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 40;
+  }
+  .crt-screen::before {
+    background: repeating-linear-gradient(to bottom,
+      rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.20) 3px, rgba(0,0,0,0) 4px);
+    mix-blend-mode: multiply; opacity: 0.7;
+  }
+  @media (min-resolution: 1.5dppx) {
+    .crt-screen::before {
+      background: repeating-linear-gradient(to bottom,
+        rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2.5px, rgba(0,0,0,0.18) 3px, rgba(0,0,0,0) 3.5px);
+      opacity: 0.6;
+    }
+  }
+  .crt-screen::after {
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
+  }
+  .crt-flicker {
+    background: rgba(51,255,102,0.025); z-index: 41;
+    animation: crt-flicker 7s steps(60) infinite;
+  }
+  @keyframes crt-flicker {
+    0%,100% { opacity: 0.96; } 10% { opacity: 1; } 12% { opacity: 0.94; }
+    30% { opacity: 0.99; } 32% { opacity: 0.92; } 55% { opacity: 0.98; }
+    57% { opacity: 0.95; } 78% { opacity: 1; } 80% { opacity: 0.93; }
+  }
+  @keyframes crt-jitter { 0%,100% { transform: translateY(0); } 50% { transform: translateY(1px); } }
+
+  /* the scrolling content host (sits UNDER overlays at z<40) */
+  .view-scroll {
+    position: absolute; inset: 0; z-index: 10;
+    overflow-y: auto; overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 18px 22px 90px;
+  }
+  .view-scroll::-webkit-scrollbar { width: 10px; }
+  .view-scroll::-webkit-scrollbar-thumb { background: var(--crt-faint); border-radius: 5px; }
+  @media (max-width: 720px) { .view-scroll { padding: 14px 14px 96px; } }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* generic phosphor text glow for content */
+  .glow { text-shadow: 0 0 5px rgba(51,255,102,0.35); }
+
+  /* ============================ section headings ============================ */
+  .sec-label {
+    font: 13px var(--crt-font-term); letter-spacing: 2px;
+    color: var(--crt-dim); text-transform: uppercase;
+    margin: 22px 0 10px; display: flex; align-items: center; gap: 10px;
+    text-shadow: 0 0 6px rgba(51,255,102,0.35);
+  }
+  .sec-label::after { content: ""; flex: 1; height: 1px; background: var(--crt-faint); }
+  .sec-label:first-child { margin-top: 4px; }
+
+  /* ============================ buttons ============================ */
+  .btn {
+    appearance: none; cursor: pointer;
+    background: transparent; border: 1px solid var(--crt-faint);
+    color: var(--crt-fg); font: 14px var(--crt-font-term);
+    padding: 0 14px; min-height: 44px; border-radius: 6px;
+    text-shadow: 0 0 6px rgba(51,255,102,0.45);
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  .btn:hover { background: var(--crt-selbg); color: var(--crt-selected); border-color: var(--crt-fg); }
+  .btn.amber { color: var(--crt-amber); text-shadow: 0 0 6px rgba(255,176,0,0.5); }
+  .btn.amber:hover { background: rgba(255,176,0,0.12); border-color: var(--crt-amber); color: var(--crt-amber-bright); }
+  .btn.primary {
+    background: var(--crt-selbg); color: var(--crt-fg-bright); border-color: var(--crt-fg);
+    text-shadow: 0 0 8px rgba(51,255,102,0.6);
+  }
+  .btn.primary:hover { background: #226e3f; }
+  .btn.sm { min-height: 36px; padding: 0 10px; font-size: 13px; }
+
+  input, textarea, select {
+    font-family: var(--crt-font-ui);
+    color: var(--crt-fg-bright);
+    background: var(--crt-bg);
+    border: 1px solid var(--crt-faint);
+    border-radius: 6px;
+    caret-color: var(--crt-fg);
+    text-shadow: 0 0 5px rgba(51,255,102,0.4);
+  }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--crt-fg); box-shadow: 0 0 10px rgba(51,255,102,0.18); }
+  input::placeholder, textarea::placeholder { color: var(--crt-dim); opacity: 1; }
+
+  /* ============================ [DASH] quick capture ============================ */
+  .capture {
+    border: 1px solid var(--crt-faint); border-radius: 10px;
+    background: linear-gradient(var(--crt-bg-soft), var(--crt-bg));
+    padding: 12px; box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+  }
+  .capture .cap-prompt { font: 13px var(--crt-font-term); color: var(--crt-accent); margin-bottom: 8px; display:flex; align-items:center; gap:8px; }
+  .capture textarea {
+    width: 100%; resize: none; min-height: 52px;
+    font: 16px var(--crt-font-ui); line-height: 1.5;
+    padding: 10px 12px; background: var(--crt-bg);
+  }
+  .cap-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .cap-toggle {
+    display: inline-flex; align-items: center; gap: 8px;
+    font: 13px var(--crt-font-term); color: var(--crt-dim); cursor: pointer;
+    min-height: 44px; user-select: none;
+  }
+  .cap-toggle .sw {
+    width: 38px; height: 22px; border-radius: 11px; border: 1px solid var(--crt-faint);
+    background: var(--crt-bg); position: relative; transition: background .15s;
+  }
+  .cap-toggle .sw::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--crt-dim); transition: left .15s, background .15s;
+  }
+  .cap-toggle.on { color: var(--crt-fg); }
+  .cap-toggle.on .sw { background: var(--crt-selbg); }
+  .cap-toggle.on .sw::after { left: 18px; background: var(--crt-fg-bright); box-shadow: 0 0 8px var(--crt-glow); }
+  .cap-spacer { flex: 1; }
+
+  /* ============================ Today tasks ============================ */
+  .task-line {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 9px 8px; border-radius: 6px; cursor: default;
+    min-height: 44px;
+  }
+  .task-line:hover { background: rgba(51,255,102,0.05); }
+  .checkbox {
+    flex-shrink: 0; width: 22px; height: 22px; margin-top: 1px;
+    border: 1.5px solid var(--crt-dim); border-radius: 5px;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--crt-fg-bright); font: 15px var(--crt-font-term);
+    background: var(--crt-bg); transition: border-color .12s, background .12s;
+  }
+  .checkbox:hover { border-color: var(--crt-fg); box-shadow: 0 0 8px rgba(51,255,102,0.25); }
+  .checkbox.done { border-color: var(--crt-fg); color: var(--crt-fg-bright); text-shadow: 0 0 8px var(--crt-glow); }
+  .task-text { flex: 1; line-height: 1.5; padding-top: 1px; }
+  .task-text.done { color: var(--crt-dim); text-decoration: line-through; }
+  .task-src { font: 11px var(--crt-font-term); color: var(--crt-dim); cursor: pointer; white-space: nowrap; padding-top: 3px; }
+  .task-src:hover { color: var(--crt-accent); }
+  .empty-hint { color: var(--crt-dim); font: 13px var(--crt-font-term); padding: 8px; }
+
+  /* ============================ trackers strip ============================ */
+  .trackers { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip {
+    border: 1px solid var(--crt-faint); border-radius: 10px;
+    background: var(--crt-bg); padding: 10px 12px; cursor: pointer;
+    min-width: 120px; min-height: 64px; display: flex; flex-direction: column; gap: 4px;
+    transition: border-color .12s, background .12s; position: relative;
+  }
+  .chip:hover { border-color: var(--crt-dim); }
+  .chip .chip-name { font: 13px var(--crt-font-term); color: var(--crt-accent); letter-spacing: .5px; }
+  .chip .chip-main { font: 22px var(--crt-font-disp); color: var(--crt-fg-bright); line-height: 1; display:flex; align-items:baseline; gap:6px; }
+  .chip .chip-sub { font: 11px var(--crt-font-term); color: var(--crt-dim); }
+  .chip.habit.done { border-color: var(--crt-fg); box-shadow: 0 0 12px rgba(51,255,102,0.15); background: rgba(26,94,51,0.25); }
+  .chip.habit.done .chip-main { color: var(--crt-fg-bright); text-shadow: 0 0 10px var(--crt-glow); }
+  .chip .spark { display: block; margin-top: 2px; }
+  .chip .flame { color: var(--crt-amber); text-shadow: 0 0 8px rgba(255,176,0,0.5); }
+  .chip-add { color: var(--crt-dim); justify-content: center; align-items: center; font: 14px var(--crt-font-term); }
+  .chip-add:hover { color: var(--crt-fg); border-color: var(--crt-fg); }
+
+  /* ============================ recent cards ============================ */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .card {
+    border: 1px solid var(--crt-faint); border-radius: 8px;
+    background: var(--crt-bg-soft); padding: 12px 14px; cursor: pointer;
+    transition: border-color .12s, box-shadow .12s; min-height: 96px;
+    display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden;
+  }
+  .card:hover { border-color: var(--crt-fg); box-shadow: 0 0 16px rgba(51,255,102,0.12); }
+  .card .card-title { font: 18px var(--crt-font-disp); color: var(--crt-fg-bright); letter-spacing: .5px; text-shadow: 0 0 8px rgba(51,255,102,0.4); line-height: 1.1; }
+  .card .card-excerpt { font-size: 12.5px; color: var(--crt-dim); line-height: 1.5; flex: 1; overflow: hidden; }
+  .card .card-meta { font: 11px var(--crt-font-term); color: var(--crt-faint); display:flex; gap:8px; flex-wrap: wrap; }
+  .card .pin { position: absolute; top: 8px; right: 10px; color: var(--crt-amber); font-size: 12px; }
+
+  /* search box */
+  .searchbar { display: flex; gap: 8px; align-items: center; }
+  .searchbar input { flex: 1; min-height: 44px; padding: 0 12px; font-size: 15px; }
+
+  /* ============================ [NOTE] note view ============================ */
+  .note-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+  .note-title {
+    flex: 1; min-width: 200px;
+    font: 30px var(--crt-font-disp); letter-spacing: 1px;
+    color: var(--crt-fg-bright); background: transparent; border: none;
+    border-bottom: 1px dashed transparent; padding: 4px 2px;
+    text-shadow: 0 0 12px rgba(51,255,102,0.5);
+  }
+  .note-title:focus { border-bottom-color: var(--crt-faint); box-shadow: none; }
+  .note-meta { font: 11px var(--crt-font-term); color: var(--crt-dim); margin-bottom: 10px; }
+
+  /* sticky touch toolbar */
+  .toolbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+    padding: 8px 0; margin-bottom: 6px;
+    background: linear-gradient(var(--crt-bg) 70%, rgba(5,8,5,0));
+    backdrop-filter: blur(1px);
+  }
+  .tb-btn {
+    appearance: none; cursor: pointer;
+    background: var(--crt-bg-soft); border: 1px solid var(--crt-faint);
+    color: var(--crt-fg); font: 13px var(--crt-font-term);
+    min-height: 40px; min-width: 44px; padding: 0 11px; border-radius: 6px;
+    display: inline-flex; align-items: center; gap: 6px;
+    text-shadow: 0 0 6px rgba(51,255,102,0.4);
+  }
+  .tb-btn:hover { background: var(--crt-selbg); color: var(--crt-selected); border-color: var(--crt-fg); }
+  .tb-btn.on { background: var(--crt-selbg); border-color: var(--crt-amber); color: var(--crt-amber-bright); }
+  .tb-sep { width: 1px; align-self: stretch; background: var(--crt-faint); margin: 4px 2px; }
+
+  /* the prose surface: rendered (read) + textarea (edit) share width/typography */
+  .prose, .prose-edit {
+    width: 100%; font-family: var(--crt-font-ui); font-size: 15.5px; line-height: 1.7;
+    color: var(--crt-fg); text-shadow: 0 0 5px rgba(51,255,102,0.30);
+    overflow-wrap: break-word; word-break: break-word;
+  }
+  .prose { min-height: 200px; padding: 6px 2px 30px; cursor: text; }
+  .prose-edit {
+    background: var(--crt-bg); border: 1px solid var(--crt-faint); border-radius: 8px;
+    padding: 14px; resize: none; min-height: 240px; display: block;
+    color: var(--crt-fg-bright); line-height: 1.7;
+  }
+  .prose h1 { font: 30px var(--crt-font-disp); color: var(--crt-fg-bright); text-shadow: 0 0 12px rgba(51,255,102,0.5); margin: 18px 0 6px; letter-spacing: 1px; }
+  .prose h2, .prose h3 { color: var(--crt-accent); font-family: var(--crt-font-term); letter-spacing: .5px; margin: 20px 0 6px; text-shadow: 0 0 8px rgba(125,255,176,0.5); }
+  .prose p { margin: 9px 0; }
+  .prose ul, .prose ol { margin: 8px 0; padding-left: 24px; }
+  .prose li { margin: 5px 0; }
+  .prose code { font-family: var(--crt-font-term); background: #06140b; border: 1px solid var(--crt-faint); padding: 1px 5px; border-radius: 4px; color: var(--crt-amber-bright); }
+  .prose pre { background: #06140b; border: 1px solid var(--crt-faint); border-radius: 6px; padding: 12px; overflow-x: auto; }
+  .prose pre code { background: none; border: none; padding: 0; }
+  .prose blockquote { border-left: 2px solid var(--crt-dim); margin: 12px 0; padding: 2px 14px; color: var(--crt-dim); }
+  .prose hr { border: none; border-top: 1px dashed var(--crt-faint); margin: 20px 0; }
+  .prose a, .prose .nlink {
+    color: var(--crt-amber); text-decoration: none; cursor: pointer;
+    border-bottom: 1px dotted var(--crt-amber); padding: 0 1px;
+    text-shadow: 0 0 7px rgba(255,176,0,0.55);
+  }
+  .prose .nlink:hover { color: var(--crt-amber-bright); background: rgba(255,176,0,0.12); }
+  .prose .nlink.broken { color: var(--crt-dim); border-bottom-color: var(--crt-dim); text-shadow: none; }
+  .prose .tag {
+    color: var(--crt-accent); font-family: var(--crt-font-term); font-size: 13px;
+    border: 1px solid var(--crt-faint); border-radius: 9px; padding: 0 7px; cursor: pointer;
+  }
+  .prose .tag:hover { border-color: var(--crt-fg); }
+  /* rendered task line */
+  .prose .md-task { display: flex; align-items: flex-start; gap: 9px; margin: 6px 0; }
+  .prose .md-task .checkbox { margin-top: 0; }
+  .prose .md-task .t-txt.done { color: var(--crt-dim); text-decoration: line-through; }
+
+  /* selection popover (Link button on text selection) */
+  .sel-pop {
+    position: absolute; z-index: 60; display: none;
+    background: var(--crt-bg-soft); border: 1px solid var(--crt-fg); border-radius: 8px;
+    box-shadow: 0 0 20px rgba(0,0,0,0.7), 0 0 10px rgba(51,255,102,0.2);
+    padding: 4px;
+  }
+  .sel-pop.show { display: block; }
+
+  /* connections footer */
+  .connections { margin-top: 26px; border-top: 1px dashed var(--crt-faint); padding-top: 14px; }
+  .conn-row { margin: 8px 0; }
+  .conn-label { font: 11px var(--crt-font-term); color: var(--crt-dim); letter-spacing: 1px; margin-bottom: 6px; text-transform: uppercase; }
+  .conn-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .conn-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--crt-faint); border-radius: 14px; padding: 6px 12px;
+    color: var(--crt-amber); font: 13px var(--crt-font-term); cursor: pointer; min-height: 36px;
+    text-shadow: 0 0 6px rgba(255,176,0,0.4);
+  }
+  .conn-chip:hover { border-color: var(--crt-amber); background: rgba(255,176,0,0.1); }
+  .conn-chip.add { color: var(--crt-fg); text-shadow: 0 0 6px rgba(51,255,102,0.4); }
+  .conn-chip.add:hover { border-color: var(--crt-fg); background: var(--crt-selbg); }
+
+  /* ============================ [GRAPH] ============================ */
+  #graph { position: absolute; inset: 0; z-index: 5; }
+  #graph canvas { display: block; }
+  .graph-hint {
+    position: absolute; top: 12px; left: 14px; z-index: 12; pointer-events: none;
+    font: 12px var(--crt-font-term); color: var(--crt-dim);
+    text-shadow: 0 0 6px rgba(51,255,102,0.4); line-height: 1.5;
+  }
+  .graph-hint b { color: var(--crt-fg); font-weight: normal; }
+
+  /* ============================ [ALL] list ============================ */
+  .note-row {
+    display: flex; align-items: center; gap: 12px; padding: 12px 10px;
+    border-bottom: 1px solid var(--crt-faint); cursor: pointer; min-height: 56px;
+  }
+  .note-row:hover { background: rgba(51,255,102,0.05); }
+  .note-row .nr-title { font: 17px var(--crt-font-disp); color: var(--crt-fg-bright); letter-spacing: .5px; flex-shrink: 0; }
+  .note-row .nr-ex { color: var(--crt-dim); font-size: 12.5px; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .note-row .nr-meta { font: 11px var(--crt-font-term); color: var(--crt-faint); white-space: nowrap; }
+
+  /* ============================ [NAV] bottom nav (mobile) ============================ */
+  .bottom-nav { display: none; }
+  @media (max-width: 720px) {
+    .tabs { display: none; }
+    .bottom-nav {
+      display: flex; flex-shrink: 0;
+      border-top: 1px solid var(--crt-faint);
+      background: linear-gradient(var(--crt-bg), var(--crt-bg-soft));
+      z-index: 50;
+    }
+    .bn-btn {
+      flex: 1; appearance: none; background: transparent; border: none; cursor: pointer;
+      color: var(--crt-dim); font: 11px var(--crt-font-term);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 8px 0 9px; min-height: 56px;
+    }
+    .bn-btn .ic { font-size: 19px; line-height: 1; }
+    .bn-btn.active { color: var(--crt-fg-bright); text-shadow: 0 0 8px var(--crt-glow); }
+    .bn-btn .badge { position: absolute; }
+  }
+
+  /* floating + button (mobile quick capture) */
+  .fab {
+    display: none; position: absolute; right: 18px; bottom: 18px; z-index: 55;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--crt-selbg); border: 1px solid var(--crt-fg);
+    color: var(--crt-fg-bright); font: 30px var(--crt-font-term); line-height: 1;
+    cursor: pointer; box-shadow: 0 0 20px rgba(51,255,102,0.35);
+    align-items: center; justify-content: center;
+  }
+  @media (max-width: 720px) { .fab { display: flex; } }
+  .fab:active { background: #226e3f; }
+
+  /* ============================ modal / sheet ============================ */
+  .overlay {
+    position: absolute; inset: 0; z-index: 80; display: none;
+    background: rgba(2,5,2,0.72);
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  .overlay.show { display: flex; }
+  .sheet {
+    width: 100%; max-width: 440px; max-height: 86%;
+    background: var(--crt-bg-soft); border: 1px solid var(--crt-fg); border-radius: 12px;
+    box-shadow: 0 0 40px rgba(0,0,0,0.8), 0 0 16px rgba(51,255,102,0.2);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sheet-head {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+    border-bottom: 1px solid var(--crt-faint);
+    font: 14px var(--crt-font-term); color: var(--crt-accent); letter-spacing: 1px;
+  }
+  .sheet-head .x { margin-left: auto; cursor: pointer; color: var(--crt-dim); font-size: 18px; padding: 4px 8px; }
+  .sheet-head .x:hover { color: var(--crt-fg); }
+  .sheet-body { padding: 14px; overflow-y: auto; }
+  .sheet-body label { display: block; font: 12px var(--crt-font-term); color: var(--crt-dim); margin: 10px 0 4px; letter-spacing: 1px; }
+  .sheet-body input[type=text], .sheet-body input[type=number], .sheet-body select { width: 100%; min-height: 44px; padding: 0 12px; font-size: 15px; }
+  .seg { display: flex; gap: 0; border: 1px solid var(--crt-faint); border-radius: 6px; overflow: hidden; }
+  .seg button {
+    flex: 1; appearance: none; background: transparent; border: none; cursor: pointer;
+    color: var(--crt-dim); font: 13px var(--crt-font-term); min-height: 44px;
+  }
+  .seg button.on { background: var(--crt-selbg); color: var(--crt-fg-bright); }
+  .sheet-foot { display: flex; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--crt-faint); }
+  .sheet-foot .btn { flex: 1; }
+
+  /* note-picker list */
+  .pick-list { margin-top: 8px; max-height: 50vh; overflow-y: auto; }
+  .pick-item {
+    display: flex; align-items: center; gap: 10px; padding: 12px 10px;
+    border: 1px solid transparent; border-radius: 6px; cursor: pointer; min-height: 48px;
+  }
+  .pick-item:hover, .pick-item.sel { background: var(--crt-selbg); border-color: var(--crt-faint); }
+  .pick-item .pi-title { color: var(--crt-fg-bright); font: 16px var(--crt-font-disp); letter-spacing: .5px; }
+  .pick-item .pi-ex { color: var(--crt-dim); font-size: 12px; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pick-item.create { color: var(--crt-amber); }
+  .pick-item.create .pi-title { color: var(--crt-amber-bright); }
+
+  /* metric stepper */
+  .stepper { display: flex; align-items: center; gap: 10px; justify-content: center; margin: 14px 0; }
+  .stepper button {
+    width: 56px; height: 56px; border-radius: 8px; border: 1px solid var(--crt-faint);
+    background: var(--crt-bg); color: var(--crt-fg-bright); font: 28px var(--crt-font-term);
+    cursor: pointer;
+  }
+  .stepper button:hover { border-color: var(--crt-fg); background: var(--crt-selbg); }
+  .stepper input { width: 120px; text-align: center; font: 28px var(--crt-font-disp); min-height: 56px; }
+  .step-unit { text-align: center; color: var(--crt-dim); font: 12px var(--crt-font-term); }
+
+  /* toast */
+  .toast {
+    position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%) translateY(20px);
+    z-index: 90; background: var(--crt-bg-soft); border: 1px solid var(--crt-fg);
+    color: var(--crt-fg-bright); font: 13px var(--crt-font-term); padding: 10px 16px;
+    border-radius: 8px; box-shadow: 0 0 18px rgba(51,255,102,0.25);
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; letter-spacing: .5px;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* boot overlay */
+  .boot {
+    position: absolute; inset: 0; z-index: 100;
+    background: var(--crt-bg); color: var(--crt-fg);
+    font: 15px var(--crt-font-term); padding: 28px; white-space: pre-wrap;
+    text-shadow: 0 0 7px rgba(51,255,102,0.5); transition: opacity .5s;
+  }
+  .boot.done { opacity: 0; pointer-events: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .crt-flicker, .crt-screen { animation: none !important; }
+  }
+  </style>
+</head>
+<body>
+  <div class="bezel">
+    <div class="terminal-window">
+
+      <!-- titlebar -->
+      <div class="terminal-titlebar">
+        <span class="dots"><i class="dot"></i><i class="dot"></i><i class="dot live"></i></span>
+        <span class="brand">NIU</span>
+        <span class="title" id="winTitle">niu://note</span>
+      </div>
+
+      <!-- desktop top tabs -->
+      <div class="tabs" id="topTabs">
+        <button class="tab active" data-view="dash">DASHBOARD</button>
+        <button class="tab" data-view="note">NOTE</button>
+        <button class="tab" data-view="graph">GRAPH</button>
+        <button class="tab" data-view="all">ALL NOTES <span class="badge" id="allBadge">0</span></button>
+      </div>
+
+      <!-- main screen -->
+      <div class="screen-body">
+        <div class="crt-screen" id="crtScreen">
+          <!-- graph lives here, shown only on graph view -->
+          <div id="graph" style="display:none"></div>
+          <div class="graph-hint" id="graphHint" style="display:none">
+            <b>drag</b> pan · <b>scroll</b> zoom · <b>tap</b> a node to open
+          </div>
+
+          <!-- scrolling views -->
+          <div class="view-scroll" id="viewScroll">
+
+            <!-- ============ DASHBOARD ============ -->
+            <section class="view active" id="view-dash"></section>
+
+            <!-- ============ NOTE ============ -->
+            <section class="view" id="view-note"></section>
+
+            <!-- ============ ALL NOTES ============ -->
+            <section class="view" id="view-all"></section>
+          </div>
+
+          <!-- selection popover (lives in screen, positioned absolutely) -->
+          <div class="sel-pop" id="selPop">
+            <button class="tb-btn" id="selLinkBtn">🔗 Link selection</button>
+          </div>
+
+          <!-- floating capture button (mobile) -->
+          <button class="fab" id="fab" title="Quick capture">+</button>
+
+          <!-- toast -->
+          <div class="toast" id="toast"></div>
+
+          <!-- overlay host (modals / sheets) -->
+          <div class="overlay" id="overlay"></div>
+
+          <!-- boot -->
+          <div class="boot" id="boot"></div>
+
+          <!-- the crt overlays sit above via ::before/::after + flicker -->
+          <div class="crt-flicker"></div>
+        </div>
+
+        <!-- bottom nav (mobile) -->
+        <div class="bottom-nav" id="bottomNav">
+          <button class="bn-btn active" data-view="dash"><span class="ic">▣</span>Home</button>
+          <button class="bn-btn" data-view="note"><span class="ic">✎</span>Note</button>
+          <button class="bn-btn" data-view="graph"><span class="ic">◈</span>Graph</button>
+          <button class="bn-btn" data-view="all"><span class="ic">≣</span>All</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- CDN libs (same as index.html) -->
+  <script src="https://cdn.jsdelivr.net/npm/force-graph@1.43.5/dist/force-graph.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+
+  <script>
+  "use strict";
+
+  /* ===================================================================================
+     [STATE]  The store. Single source of truth, persisted to localStorage.
+       store.notes:    { id, title, body(raw md), tags[], pinned, created, updated }
+       store.connections: { from, to }  (manual relations w/o inline text)
+       store.trackers: { id, name, type:'habit'|'metric', unit, log:{ 'YYYY-MM-DD': value } }
+                        habit value = 1 (done); metric value = number
+       store.settings: { lastNoteId }
+     =================================================================================== */
+  const LS_KEY = "niu-note:v2";
+  const TODAY = "2026-06-27";          // fixed "today" so seed data lines up on first open
+  function realToday() {               // (used after first interaction; seed uses TODAY)
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  // We anchor "today" to TODAY constant so the seeded history reads correctly on first
+  // open. Real installs would use realToday(); kept simple + deterministic for the demo.
+  function todayKey(){ return TODAY; }
+
+  let store = null;
+
+  function uid(prefix){ return (prefix||"id") + "-" + Math.random().toString(36).slice(2,9); }
+
+  function save() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(store)); }
+    catch(e){ console.warn("persist failed", e); }
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) { store = JSON.parse(raw); return true; }
+    } catch(e){ console.warn("load failed", e); }
+    return false;
+  }
+
+  /* note helpers */
+  function getNote(id){ return store.notes.find(n => n.id === id) || null; }
+  function noteByTitle(title){
+    const t = (title||"").trim().toLowerCase();
+    return store.notes.find(n => n.title.trim().toLowerCase() === t) || null;
+  }
+  function dailyNote() {
+    // "Today" = the daily note for todayKey(); create lazily.
+    const id = "daily-" + todayKey();
+    let n = getNote(id);
+    if (!n) {
+      n = { id, title: prettyDate(todayKey()), body: "", tags: ["daily"], pinned: false,
+            created: todayKey(), updated: todayKey(), daily: true };
+      store.notes.unshift(n);
+    }
+    return n;
+  }
+  function touch(n){ n.updated = todayKey(); }
+
+  /* ===================================================================================
+     [SEED]  Believable first-run dataset. Fixed dates around 2026-06-27.
+     =================================================================================== */
+  function seed() {
+    function d(date, s){ return { created: date, updated: date }; }
+    const N = [];
+    function note(id, title, tags, pinned, body, created, updated){
+      N.push({ id, title, body: body.trim()+"\n", tags, pinned: !!pinned,
+               created, updated: updated||created });
+    }
+
+    note("zettelkasten", "Zettelkasten Method", ["pkm","method"], true,
+`The slip-box method is about writing **atomic** notes — one idea each — and linking
+them densely so structure emerges instead of being imposed up front.
+
+Three note types:
+- *Fleeting* notes: quick captures, reviewed daily and discarded.
+- *Literature* notes: your words, from a source.
+- *Permanent* notes: standalone ideas connected to [Note Linking](niu:note-linking).
+
+The payoff is a [Knowledge Graph](niu:knowledge-graph) you can wander. See also
+[Daily Notes Practice](niu:daily-practice).`,
+"2026-05-30","2026-06-22");
+
+    note("note-linking", "Note Linking", ["pkm"], false,
+`Links are the substance of a note system — a note with no connections is lost.
+
+Prefer linking to *concepts* you'll reuse over one-off mentions. When a link target
+doesn't exist yet, create it: a half-empty note is a promise to your future self.
+
+Backlinks matter as much as outgoing links — they show what a note *supports*.
+Feeds the [Knowledge Graph](niu:knowledge-graph). Born from the [Zettelkasten Method](niu:zettelkasten).`,
+"2026-06-01","2026-06-18");
+
+    note("knowledge-graph", "Knowledge Graph", ["pkm","theory"], false,
+`A network where notes are nodes and links are edges. Clusters reveal themes you never
+deliberately planned — that emergence is the whole point.
+
+Hubs (highly-linked notes) act as maps of content. This note is a small hub for
+[Note Linking](niu:note-linking) and the [Zettelkasten Method](niu:zettelkasten).
+
+The CRT graph view in niu-note draws exactly this. #theory`,
+"2026-06-02","2026-06-20");
+
+    note("daily-practice", "Daily Notes Practice", ["habit","method"], true,
+`A daily note is the inbox of your day: capture first, organize later.
+
+Each morning, jot intentions; through the day, drop tasks and observations; each
+evening, link the keepers into permanent notes.
+
+Pairs naturally with habit tracking — see [Deep Work](niu:deep-work) and
+[Sleep & Energy](niu:sleep-energy). The capture bar in niu-note is built for this.`,
+"2026-06-03","2026-06-25");
+
+    note("deep-work", "Deep Work", ["focus","method"], false,
+`Long, undistracted focus blocks beat fragmented hours. Cal Newport's claim: the
+ability to focus is becoming rare *and* valuable at the same time.
+
+Tactics:
+- A fixed shutdown ritual to end the day cleanly.
+- Batch shallow work; protect 2-hour deep blocks.
+- Track the streak — consistency compounds.
+
+Connected to [Sleep & Energy](niu:sleep-energy) (you can't focus while depleted) and
+the [Pomodoro Notes](niu:pomodoro). #focus`,
+"2026-06-05","2026-06-24");
+
+    note("sleep-energy", "Sleep & Energy", ["health"], false,
+`Energy, not time, is the real constraint on good work. Sleep is the lever.
+
+What's held up for me: consistent wake time, morning light, no screens in bed.
+I track sleep hours as a metric — the trend matters more than any single night.
+
+Low energy days correlate with skipped [Deep Work](niu:deep-work). #health`,
+"2026-06-07","2026-06-23");
+
+    note("pomodoro", "Pomodoro Notes", ["focus","method"], false,
+`25 minutes on, 5 off. The timer's job is to make starting cheap.
+
+I don't follow it religiously — for [Deep Work](niu:deep-work) I extend to 50/10.
+Useful mostly for dread tasks where momentum is the blocker.`,
+"2026-06-09","2026-06-15");
+
+    note("crt-aesthetic", "CRT Aesthetic", ["design"], false,
+`Why a phosphor-green terminal for a note app? Constraint breeds focus. The monochrome
+glow, the scanlines, the block cursor — they make plain text feel *alive*.
+
+Design tokens borrowed from the graph prototype: P1 green \`#33ff66\`, amber accents
+\`#ffb000\`, faint scanlines + vignette, reduced-motion-guarded flicker.
+
+This is the visual language of the whole [Knowledge Graph](niu:knowledge-graph) view. #design`,
+"2026-06-11","2026-06-21");
+
+    note("reading-list", "Reading List", ["list"], false,
+`Currently reading and queued.
+
+[ ] Finish "Deep Work" — last two chapters
+[x] "How to Take Smart Notes" (re-read ch.3)
+[ ] Start "Why We Sleep" — ties into [Sleep & Energy](niu:sleep-energy)
+[ ] Skim a paper on [Force Directed Layout](niu:force-layout)
+
+Notes from these feed permanent notes via the [Zettelkasten Method](niu:zettelkasten).`,
+"2026-06-12","2026-06-26");
+
+    note("force-layout", "Force Directed Layout", ["theory","graph"], false,
+`Nodes repel, links pull like springs, and the system relaxes into a readable shape
+with no manual positioning.
+
+It's how the [Knowledge Graph](niu:knowledge-graph) view arranges itself. Degree scales
+node size, so hubs read as important automatically.`,
+"2026-06-13","2026-06-19");
+
+    note("garden-vs-stream", "Garden vs Stream", ["pkm","method"], false,
+`Stream = chronological, append-only (a feed, a journal). Garden = tended, linked,
+revisited (a wiki).
+
+niu-note tries to be both: a fast *stream* via the capture bar and [Daily Notes Practice](niu:daily-practice),
+and a *garden* via linked permanent notes and the [Knowledge Graph](niu:knowledge-graph).`,
+"2026-06-14","2026-06-22");
+
+    // --- daily notes with tasks (a couple, so Today + recents have content) ---
+    note("daily-2026-06-26", prettyDate("2026-06-26"), ["daily"], false,
+`Morning intentions and the day's catch.
+
+[x] Review fleeting notes
+[ ] Outline the [Garden vs Stream](niu:garden-vs-stream) note
+[ ] Call the dentist
+[x] 50-min deep work block on the parser
+
+Felt scattered after lunch — note for [Sleep & Energy](niu:sleep-energy): only 6h last night.`,
+"2026-06-26","2026-06-26");
+
+    // today's daily note (matches dailyNote() id) with a few open tasks
+    note("daily-2026-06-27", prettyDate("2026-06-27"), ["daily"], false,
+`[ ] Plan the week
+[ ] Write one permanent note from yesterday's captures
+[ ] Water the plants
+[x] Morning pages
+
+Linking practice: connect [Deep Work](niu:deep-work) to [Pomodoro Notes](niu:pomodoro) properly.`,
+"2026-06-27","2026-06-27");
+    // mark today's daily note as the daily one so dailyNote() reuses it
+    N.find(n => n.id === "daily-2026-06-27").daily = true;
+
+    // --- trackers: 2-3 habits w/ ~2 weeks history, 1-2 metrics ---
+    const trackers = [];
+    function dateMinus(days){
+      const base = new Date(TODAY + "T00:00:00");
+      base.setDate(base.getDate() - days);
+      return base.getFullYear()+"-"+String(base.getMonth()+1).padStart(2,"0")+"-"+String(base.getDate()).padStart(2,"0");
+    }
+    // habit: meditate — strong recent streak (done last 6 days incl earlier gaps)
+    const medLog = {};
+    [0,1,2,3,4,5, 7,8, 10,11,12,13].forEach(k => { medLog[dateMinus(k)] = 1; });
+    trackers.push({ id:"hab-meditate", name:"Meditate", type:"habit", unit:"", log: medLog });
+
+    // habit: deep work — done most days
+    const dwLog = {};
+    [1,2,3,4,6,7,9,10,11,13,14].forEach(k => { dwLog[dateMinus(k)] = 1; });
+    trackers.push({ id:"hab-deepwork", name:"Deep Work", type:"habit", unit:"", log: dwLog });
+
+    // habit: read — moderate
+    const rdLog = {};
+    [0,2,3,5,6,8,9,12].forEach(k => { rdLog[dateMinus(k)] = 1; });
+    trackers.push({ id:"hab-read", name:"Read 20m", type:"habit", unit:"", log: rdLog });
+
+    // metric: sleep hours
+    const sleepVals = [7.5,6,7,8,6.5,7,7.5,6,8,7,6.5,7,8,7.5];
+    const sleepLog = {};
+    sleepVals.forEach((v,i) => { sleepLog[dateMinus(13 - i)] = v; });
+    trackers.push({ id:"met-sleep", name:"Sleep", type:"metric", unit:"h", log: sleepLog });
+
+    // metric: water glasses
+    const waterVals = [5,6,4,7,6,5,8,6,7,5,6,7,8,4];
+    const waterLog = {};
+    waterVals.forEach((v,i) => { waterLog[dateMinus(13 - i)] = v; });
+    trackers.push({ id:"met-water", name:"Water", type:"metric", unit:"gl", log: waterLog });
+
+    store = {
+      version: 2,
+      notes: N,
+      connections: [
+        { from: "deep-work", to: "daily-practice" },
+        { from: "crt-aesthetic", to: "force-layout" }
+      ],
+      trackers,
+      settings: { lastNoteId: "zettelkasten" }
+    };
+  }
+
+  /* ===================================================================================
+     [MD]  Markdown rendering with niu-links, tasks, tags. Robust protect/re-inject.
+       Raw body conventions (all insertable BY TAP):
+         [label](niu:noteId)   -> internal note link (tappable)
+         [ ] text / [x] text   -> task line at start of a line (tappable checkbox)
+         #tag                   -> tag token
+       Everything else is plain markdown handled by marked.
+     =================================================================================== */
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c =>
+      ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+  function escapeAttr(s){ return escapeHtml(s); }
+
+  // map a noteId -> existing note (for resolving links to broken/live)
+  function renderBody(note, opts) {
+    opts = opts || {};
+    let body = note.body || "";
+    const tokens = [];
+    function stash(html){ const i = tokens.push(html)-1; return `@@T${i}@@`; }
+
+    // 1) protect niu-links: [label](niu:id)
+    body = body.replace(/\[([^\]]+)\]\(niu:([a-z0-9\-]+)\)/gi, (_, label, id) => {
+      const target = getNote(id);
+      const cls = target ? "nlink" : "nlink broken";
+      const safe = escapeHtml(label);
+      if (target) return stash(`<span class="${cls}" data-note="${escapeAttr(id)}" title="open: ${escapeAttr(label)}">${safe}</span>`);
+      return stash(`<span class="${cls}" title="missing note">${safe}</span>`);
+    });
+
+    // 2) protect task lines (start-of-line "[ ]" / "[x]"). taskIndex = line position.
+    // We track each task by its zero-based occurrence order in the body so the checkbox
+    // can toggle the right "[ ]"/"[x]" when clicked.
+    let taskOrder = -1;
+    body = body.replace(/^[ \t]*\[([ xX])\][ \t]*(.*)$/gm, (_, mark, txt) => {
+      taskOrder++;
+      const done = mark.toLowerCase() === "x";
+      const inner = txt; // may itself contain @@T..@@ link tokens already stashed
+      const cls = done ? "checkbox done" : "checkbox";
+      const tcls = done ? "t-txt done" : "t-txt";
+      return stash(
+        `<span class="md-task" data-task="${taskOrder}">` +
+        `<span class="${cls}" data-task-cb="${taskOrder}">${done ? "✓" : ""}</span>` +
+        `<span class="${tcls}">@@TXT${taskOrder}@@</span></span>`
+      );
+      // NOTE: we leave the task text as a sub-placeholder to inline-render its markdown.
+    });
+
+    // 3) protect tags #word (not inside a word, not a heading hash)
+    body = body.replace(/(^|[\s(])#([a-z0-9][a-z0-9\-_]*)/gi, (m, pre, tag) =>
+      pre + stash(`<span class="tag" data-tag="${escapeAttr(tag)}">#${escapeHtml(tag)}</span>`));
+
+    // 4) marked the rest
+    let html;
+    try { html = marked.parse(body, { breaks: true, gfm: true }); }
+    catch(e){ html = "<p>" + escapeHtml(body) + "</p>"; }
+
+    // 5) re-inject top-level tokens (links/tags/task wrappers). Task wrappers contain
+    //    @@TXT<n>@@ placeholders that we fill afterward from the taskTexts map.
+    html = html.replace(/@@T(\d+)@@/g, (_, i) => tokens[Number(i)] || "");
+
+    // 6) fill task text placeholders with inline-rendered task text (links/tags/bold).
+    html = html.replace(/@@TXT(\d+)@@/g, (_, i) =>
+      (opts.taskTexts && opts.taskTexts[Number(i)]) || "");
+    return html;
+  }
+
+  // Because task text can contain links/tags/bold, render it cleanly: do a 2-pass.
+  // Pass A: collect each task's raw text. Pass B: inline-render each and pass as map.
+  function renderNoteHTML(note) {
+    const taskTexts = {};
+    let order = -1;
+    (note.body || "").replace(/^[ \t]*\[[ xX]\][ \t]*(.*)$/gm, (_, txt) => {
+      order++; taskTexts[order] = inlineMd(txt); return _;
+    });
+    return renderBody(note, { taskTexts });
+  }
+
+  // inline markdown for a single line (links, tags, bold/italic/code) -> safe html
+  function inlineMd(line) {
+    let s = line;
+    const tokens = [];
+    function stash(html){ const i = tokens.push(html)-1; return ` ${i} `; }
+    s = s.replace(/\[([^\]]+)\]\(niu:([a-z0-9\-]+)\)/gi, (_, label, id) => {
+      const target = getNote(id);
+      const cls = target ? "nlink" : "nlink broken";
+      if (target) return stash(`<span class="${cls}" data-note="${escapeAttr(id)}">${escapeHtml(label)}</span>`);
+      return stash(`<span class="${cls}">${escapeHtml(label)}</span>`);
+    });
+    s = s.replace(/(^|[\s(])#([a-z0-9][a-z0-9\-_]*)/gi, (m, pre, tag) =>
+      pre + stash(`<span class="tag" data-tag="${escapeAttr(tag)}">#${escapeHtml(tag)}</span>`));
+    let html;
+    try { html = marked.parseInline(s, { gfm: true }); }
+    catch(e){ html = escapeHtml(s); }
+    html = html.replace(/ (\d+) /g, (_, i) => tokens[Number(i)] || "");
+    return html;
+  }
+
+  function prettyDate(key) {
+    // key = YYYY-MM-DD -> "Mon Jun 27, 2026" style daily title
+    const [y,mo,da] = key.split("-").map(Number);
+    const dt = new Date(y, mo-1, da);
+    const days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    const mons = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return days[dt.getDay()] + " " + mons[mo-1] + " " + da + ", " + y;
+  }
+  function relDate(key) {
+    if (key === todayKey()) return "today";
+    return prettyDate(key);
+  }
+  function excerpt(note, max) {
+    max = max || 120;
+    let t = (note.body||"")
+      .replace(/\[([^\]]+)\]\(niu:[^)]+\)/g, "$1")
+      .replace(/^[ \t]*\[[ xX]\][ \t]*/gm, "")
+      .replace(/[#*`>_~]/g, "")
+      .replace(/\s+/g, " ").trim();
+    return t.length > max ? t.slice(0, max) + "…" : t;
+  }
+
+  /* ===================================================================================
+     [LINKS]  derive outgoing links + backlinks from raw bodies + manual connections
+     =================================================================================== */
+  function outgoingLinks(note) {
+    const ids = new Set();
+    (note.body||"").replace(/\]\(niu:([a-z0-9\-]+)\)/gi, (_, id) => { ids.add(id); return _; });
+    store.connections.forEach(c => { if (c.from === note.id) ids.add(c.to); });
+    return [...ids].map(getNote).filter(Boolean).filter(n => n.id !== note.id);
+  }
+  function backlinks(note) {
+    const res = [];
+    store.notes.forEach(n => {
+      if (n.id === note.id) return;
+      const re = new RegExp("\\]\\(niu:" + note.id.replace(/[-]/g,"\\-") + "\\)");
+      if (re.test(n.body) || store.connections.some(c => c.to === note.id && c.from === n.id)) res.push(n);
+    });
+    return res;
+  }
+  function allOpenTasks() {
+    // gather all "[ ]" (open) tasks across notes for the Dashboard Today list
+    const out = [];
+    store.notes.forEach(n => {
+      let order = -1;
+      (n.body||"").split("\n").forEach((line, li) => {
+        const m = line.match(/^[ \t]*\[([ xX])\][ \t]*(.*)$/);
+        if (m) {
+          order++;
+          if (m[1].toLowerCase() !== "x") {
+            out.push({ noteId: n.id, noteTitle: n.title, lineIndex: li, text: m[2], daily: !!n.daily });
+          }
+        }
+      });
+    });
+    // daily-note tasks first, then by note recency
+    out.sort((a,b) => (b.daily?1:0)-(a.daily?1:0));
+    return out;
+  }
+
+  // toggle a task in a note by line index (used by both dashboard + note view)
+  function toggleTaskAtLine(noteId, lineIndex) {
+    const n = getNote(noteId); if (!n) return;
+    const lines = n.body.split("\n");
+    const line = lines[lineIndex];
+    if (line == null) return;
+    const m = line.match(/^([ \t]*\[)([ xX])(\].*)$/);
+    if (!m) return;
+    const newMark = m[2].toLowerCase() === "x" ? " " : "x";
+    lines[lineIndex] = m[1] + newMark + m[3];
+    n.body = lines.join("\n");
+    touch(n); save();
+  }
+
+  /* ===================================================================================
+     [NAV]  view switching
+     =================================================================================== */
+  let currentView = "dash";
+  let graphInited = false;
+
+  function setView(view, opts) {
+    currentView = view;
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    const el = document.getElementById("view-" + (view === "graph" ? "dash" : view));
+    // graph isn't a .view section; handled separately
+    document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === view));
+    document.querySelectorAll(".bn-btn").forEach(t => t.classList.toggle("active", t.dataset.view === view));
+
+    const graphEl = document.getElementById("graph");
+    const hintEl = document.getElementById("graphHint");
+    const scroll = document.getElementById("viewScroll");
+
+    if (view === "graph") {
+      scroll.style.display = "none";
+      graphEl.style.display = "block";
+      hintEl.style.display = "block";
+      ensureGraph();
+      sizeGraph();
+      refreshGraph(opts && opts.focusNote);
+    } else {
+      scroll.style.display = "block";
+      graphEl.style.display = "none";
+      hintEl.style.display = "none";
+      document.getElementById("view-" + view).classList.add("active");
+      scroll.scrollTop = 0;
+      if (view === "dash") renderDashboard();
+      else if (view === "note") renderNoteView(opts && opts.noteId);
+      else if (view === "all") renderAllNotes();
+    }
+    updateBadges();
+  }
+  function updateBadges() {
+    document.getElementById("allBadge").textContent = store.notes.length;
+  }
+
+  function openNote(id) {
+    if (id) store.settings.lastNoteId = id;
+    setView("note", { noteId: id });
+  }
+
+  /* ===================================================================================
+     [DASH]  dashboard render
+     =================================================================================== */
+  let captureToTodayDefault = false;
+
+  function renderDashboard() {
+    const v = document.getElementById("view-dash");
+    const tasks = allOpenTasks();
+    const recent = [...store.notes].sort((a,b) => (b.updated||"").localeCompare(a.updated||"")).slice(0, 8);
+
+    v.innerHTML =
+      // quick capture
+      `<div class="capture">
+        <div class="cap-prompt">▌ QUICK CAPTURE <span style="color:var(--crt-dim)">— type a thought, press Capture (Enter)</span></div>
+        <textarea id="capInput" placeholder="What's on your mind? First line becomes the note title…" rows="1"></textarea>
+        <div class="cap-row">
+          <div class="cap-toggle ${captureToTodayDefault?'on':''}" id="capToggle" role="switch" aria-checked="${captureToTodayDefault}">
+            <span class="sw"></span><span>append to Today</span>
+          </div>
+          <span class="cap-spacer"></span>
+          <button class="btn primary" id="capBtn">▶ Capture</button>
+        </div>
+      </div>` +
+
+      // today tasks
+      `<div class="sec-label">Today · Open Tasks</div>
+       <div id="todayTasks"></div>` +
+
+      // trackers
+      `<div class="sec-label">Trackers</div>
+       <div class="trackers" id="trackersStrip"></div>` +
+
+      // recent
+      `<div class="sec-label">Recent Notes</div>
+       <div class="cards" id="recentCards"></div>` +
+
+      // search
+      `<div class="sec-label">Find</div>
+       <div class="searchbar">
+         <button class="btn" id="dashSearchBtn">⌕ Search all notes</button>
+         <button class="btn amber" id="dashGraphBtn">◈ Open graph</button>
+       </div>`;
+
+    // --- wire capture ---
+    const capInput = v.querySelector("#capInput");
+    autoGrow(capInput);
+    capInput.addEventListener("input", () => autoGrow(capInput));
+    capInput.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); doCapture(capInput.value); capInput.value=""; autoGrow(capInput); }
+    });
+    v.querySelector("#capBtn").addEventListener("click", () => { doCapture(capInput.value); capInput.value=""; autoGrow(capInput); });
+    const tog = v.querySelector("#capToggle");
+    tog.addEventListener("click", () => {
+      captureToTodayDefault = !captureToTodayDefault;
+      tog.classList.toggle("on", captureToTodayDefault);
+      tog.setAttribute("aria-checked", captureToTodayDefault);
+    });
+
+    // --- today tasks ---
+    const tt = v.querySelector("#todayTasks");
+    if (!tasks.length) {
+      tt.innerHTML = `<div class="empty-hint">No open tasks. Tap the ☐ Task button inside any note to add one.</div>`;
+    } else {
+      tt.innerHTML = tasks.map(t =>
+        `<div class="task-line" data-note="${t.noteId}" data-line="${t.lineIndex}">
+           <span class="checkbox" data-toggle></span>
+           <span class="task-text">${inlineMd(t.text)}</span>
+           <span class="task-src" data-open="${t.noteId}">${escapeHtml(shortTitle(t.noteTitle))} ↗</span>
+         </div>`).join("");
+      tt.querySelectorAll(".task-line").forEach(row => {
+        const nid = row.dataset.note, li = +row.dataset.line;
+        row.querySelector("[data-toggle]").addEventListener("click", () => {
+          toggleTaskAtLine(nid, li); renderDashboard();
+          toast("Task completed ✓");
+        });
+        row.querySelector("[data-open]").addEventListener("click", () => openNote(nid));
+      });
+      bindLinkClicks(tt);
+    }
+
+    // --- trackers ---
+    renderTrackers(v.querySelector("#trackersStrip"));
+
+    // --- recent ---
+    const rc = v.querySelector("#recentCards");
+    rc.innerHTML = recent.map(n =>
+      `<div class="card" data-open="${n.id}">
+         ${n.pinned ? '<span class="pin">📌</span>' : ''}
+         <div class="card-title">${escapeHtml(n.title)}</div>
+         <div class="card-excerpt">${escapeHtml(excerpt(n, 110)) || '<span style="opacity:.5">empty note</span>'}</div>
+         <div class="card-meta">
+           <span>${relDate(n.updated)}</span>
+           ${(n.tags||[]).slice(0,3).map(t=>`<span>#${escapeHtml(t)}</span>`).join("")}
+         </div>
+       </div>`).join("");
+    rc.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => openNote(c.dataset.open)));
+
+    v.querySelector("#dashSearchBtn").addEventListener("click", () => setView("all"));
+    v.querySelector("#dashGraphBtn").addEventListener("click", () => setView("graph"));
+  }
+
+  function shortTitle(t){ return t.length > 22 ? t.slice(0,22)+"…" : t; }
+
+  // capture: first line = title, rest = body. Or append to Today.
+  function doCapture(text) {
+    text = (text||"").trim();
+    if (!text) return;
+    if (captureToTodayDefault) {
+      const day = dailyNote();
+      day.body = (day.body.trimEnd() + "\n" + text + "\n").replace(/^\n+/, "");
+      touch(day); save();
+      toast("Appended to Today");
+      renderDashboard();
+      return;
+    }
+    const lines = text.split("\n");
+    const title = lines[0].trim().slice(0, 80) || "Untitled";
+    const body = lines.slice(1).join("\n");
+    const id = uid("note");
+    store.notes.unshift({ id, title, body: body ? body+"\n" : "", tags: [], pinned: false,
+      created: todayKey(), updated: todayKey() });
+    save();
+    toast("Captured → " + shortTitle(title));
+    openNote(id);
+  }
+
+  /* ----- trackers strip ----- */
+  function renderTrackers(host) {
+    const tk = todayKey();
+    host.innerHTML = store.trackers.map(t => {
+      if (t.type === "habit") {
+        const done = !!t.log[tk];
+        const streak = habitStreak(t);
+        return `<div class="chip habit ${done?'done':''}" data-track="${t.id}">
+            <span class="chip-name">${escapeHtml(t.name)}</span>
+            <span class="chip-main">${done ? '✓' : '○'} <span class="flame">${streak>0?'🔥'+streak:''}</span></span>
+            <span class="chip-sub">${done ? 'done today · tap to undo' : 'tap to mark done'}</span>
+          </div>`;
+      } else {
+        const val = t.log[tk];
+        const spark = sparkline(t);
+        return `<div class="chip metric" data-track="${t.id}">
+            <span class="chip-name">${escapeHtml(t.name)}</span>
+            <span class="chip-main">${val!=null?val:'—'}<span class="chip-sub" style="margin-left:4px">${escapeHtml(t.unit||'')}</span></span>
+            ${spark}
+            <span class="chip-sub">${val!=null?'logged · tap to edit':'tap to log today'}</span>
+          </div>`;
+      }
+    }).join("") +
+    `<div class="chip chip-add" id="trackAdd">+ Track</div>`;
+
+    host.querySelectorAll(".chip[data-track]").forEach(c => {
+      const t = store.trackers.find(x => x.id === c.dataset.track);
+      c.addEventListener("click", () => {
+        if (t.type === "habit") { toggleHabit(t); renderTrackers(host); }
+        else openMetricStepper(t, () => renderTrackers(host));
+      });
+    });
+    host.querySelector("#trackAdd").addEventListener("click", openTrackForm);
+  }
+
+  function toggleHabit(t) {
+    const tk = todayKey();
+    if (t.log[tk]) delete t.log[tk]; else t.log[tk] = 1;
+    save();
+    toast(t.log[tk] ? t.name + " ✓" : t.name + " undone");
+  }
+
+  // consecutive-day streak ending today; if today not yet done, count up to yesterday.
+  function habitStreak(t) {
+    const tk = todayKey();
+    let count = 0;
+    let cursor = new Date(tk + "T00:00:00");
+    // if today not done, start from yesterday so streak isn't shown as broken pre-noon
+    if (!t.log[keyOf(cursor)]) cursor.setDate(cursor.getDate() - 1);
+    while (t.log[keyOf(cursor)]) { count++; cursor.setDate(cursor.getDate() - 1); }
+    return count;
+  }
+  function keyOf(dt){ return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0"); }
+
+  // tiny phosphor sparkline for a metric (inline SVG)
+  function sparkline(t) {
+    const days = 14;
+    const vals = [];
+    const base = new Date(todayKey() + "T00:00:00");
+    for (let i = days-1; i >= 0; i--) {
+      const d = new Date(base); d.setDate(d.getDate() - i);
+      vals.push(t.log[keyOf(d)] ?? null);
+    }
+    const present = vals.filter(v => v != null);
+    if (present.length < 2) return "";
+    const min = Math.min(...present), max = Math.max(...present);
+    const W = 108, H = 22, span = (max - min) || 1;
+    const pts = vals.map((v, i) => {
+      const x = (i / (days - 1)) * W;
+      const y = v == null ? null : H - 2 - ((v - min) / span) * (H - 4);
+      return { x, y };
+    });
+    let path = "", started = false;
+    pts.forEach(p => {
+      if (p.y == null) { started = false; return; }
+      path += (started ? " L" : " M") + p.x.toFixed(1) + " " + p.y.toFixed(1);
+      started = true;
+    });
+    const last = pts.filter(p => p.y != null).slice(-1)[0];
+    return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      <path d="${path}" fill="none" stroke="#33ff66" stroke-width="1.4"
+            style="filter:drop-shadow(0 0 3px rgba(51,255,102,0.8))"/>
+      ${last?`<circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="2" fill="#c8ffd0"/>`:''}
+    </svg>`;
+  }
+
+  /* ===================================================================================
+     [NOTE]  note view: title + prose editor (read<->edit), toolbar, picker, connections
+     =================================================================================== */
+  let editing = false;            // is the prose textarea active?
+  let currentNoteId = null;
+
+  function renderNoteView(noteId) {
+    const id = noteId || currentNoteId || store.settings.lastNoteId || (store.notes[0] && store.notes[0].id);
+    const note = getNote(id) || store.notes[0];
+    if (!note) return;
+    currentNoteId = note.id;
+    store.settings.lastNoteId = note.id;
+    editing = false;
+
+    const v = document.getElementById("view-note");
+    v.innerHTML =
+      `<div class="note-head">
+         <input class="note-title" id="noteTitle" value="${escapeAttr(note.title)}" placeholder="Untitled note…" />
+       </div>
+       <div class="note-meta" id="noteMeta"></div>
+
+       <div class="toolbar" id="toolbar">
+         <button class="tb-btn" data-tb="task" title="Insert a checkbox task">☐ Task</button>
+         <button class="tb-btn" data-tb="heading" title="Make a heading">H Heading</button>
+         <button class="tb-btn" data-tb="list" title="Bullet list">• List</button>
+         <span class="tb-sep"></span>
+         <button class="tb-btn" data-tb="link" title="Link to a note">🔗 Link</button>
+         <button class="tb-btn" data-tb="tag" title="Add a tag">＃ Tag</button>
+         <span class="tb-sep"></span>
+         <button class="tb-btn ${note.pinned?'on':''}" data-tb="pin" title="Pin to dashboard">📌 ${note.pinned?'Pinned':'Pin'}</button>
+         <button class="tb-btn" data-tb="delete" title="Delete note">🗑</button>
+       </div>
+
+       <div class="prose" id="proseRead"></div>
+       <div class="connections" id="connections"></div>`;
+
+    // meta
+    v.querySelector("#noteMeta").textContent =
+      `~/notes/${note.id}.md · created ${prettyDate(note.created)} · updated ${relDate(note.updated)}`;
+
+    // title editing
+    const titleEl = v.querySelector("#noteTitle");
+    titleEl.addEventListener("change", () => {
+      const t = titleEl.value.trim() || "Untitled";
+      titleEl.value = t; note.title = t; touch(note); save();
+    });
+    titleEl.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); titleEl.blur(); enterEdit(0); } });
+
+    // render read mode prose
+    renderProseRead(note);
+
+    // toolbar
+    bindToolbar(v.querySelector("#toolbar"), note);
+
+    // connections footer
+    renderConnections(v.querySelector("#connections"), note);
+  }
+
+  function renderProseRead(note) {
+    const host = document.getElementById("proseRead");
+    if (!host) return;
+    const html = renderNoteHTML(note);
+    host.innerHTML = html || `<p style="color:var(--crt-dim)">Tap here to start writing…</p>`;
+
+    // tap body -> edit (but not when tapping a link/tag/checkbox)
+    host.onclick = (e) => {
+      if (e.target.closest(".nlink, .tag, .checkbox")) return;
+      enterEdit(caretOffsetFromClick(host, e));
+    };
+
+    // checkboxes
+    host.querySelectorAll(".checkbox[data-task-cb]").forEach(cb => {
+      cb.addEventListener("click", e => {
+        e.stopPropagation();
+        const order = +cb.dataset.taskCb;
+        const li = taskLineIndex(note, order);
+        if (li >= 0) { toggleTaskAtLine(note.id, li); renderProseRead(getNote(note.id)); refreshDashIfTasks(); }
+      });
+    });
+    bindLinkClicks(host);
+    // tags -> search
+    host.querySelectorAll(".tag[data-tag]").forEach(tg => tg.addEventListener("click", e => {
+      e.stopPropagation(); setView("all"); setTimeout(() => { const s=document.getElementById("allSearch"); if (s){ s.value="#"+tg.dataset.tag; s.dispatchEvent(new Event("input")); } }, 30);
+    }));
+  }
+
+  // map task occurrence order -> body line index
+  function taskLineIndex(note, order) {
+    let o = -1;
+    const lines = note.body.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      if (/^[ \t]*\[[ xX]\]/.test(lines[i])) { o++; if (o === order) return i; }
+    }
+    return -1;
+  }
+
+  function bindLinkClicks(host) {
+    host.querySelectorAll(".nlink[data-note]").forEach(a => {
+      a.addEventListener("click", e => { e.stopPropagation(); openNote(a.dataset.note); });
+    });
+  }
+
+  /* ---- enter edit mode: swap rendered prose for a single auto-growing textarea ---- */
+  function enterEdit(caretOffset) {
+    const note = getNote(currentNoteId); if (!note) return;
+    editing = true;
+    const host = document.getElementById("proseRead");
+    const ta = document.createElement("textarea");
+    ta.className = "prose-edit";
+    ta.id = "proseEdit";
+    ta.value = note.body.replace(/\n$/, "");
+    ta.spellcheck = true;
+    host.replaceWith(ta);
+    autoGrow(ta, 240);
+    ta.focus();
+    const off = Math.min(caretOffset ?? ta.value.length, ta.value.length);
+    ta.setSelectionRange(off, off);
+
+    ta.addEventListener("input", () => autoGrow(ta, 240));
+    // selection -> show Link popover
+    ta.addEventListener("mouseup", () => maybeShowSelPop(ta));
+    ta.addEventListener("keyup", () => maybeShowSelPop(ta));
+    ta.addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== document.getElementById("selLinkBtn")) commitEdit(); }, 120); });
+    ta.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.preventDefault(); commitEdit(); }
+      // optional power-user accelerator: "[[" opens the picker (never required)
+      if (e.key === "[" ) {
+        const v = ta.value, c = ta.selectionStart;
+        if (v[c-1] === "[") {
+          e.preventDefault();
+          // remove the first "[" we already typed
+          ta.value = v.slice(0, c-1) + v.slice(c);
+          ta.setSelectionRange(c-1, c-1);
+          openNotePicker({ mode: "insert", textarea: ta });
+        }
+      }
+    });
+  }
+
+  // commit textarea back to store + re-render read mode
+  let _committing = false;
+  function commitEdit() {
+    if (!editing || _committing) return;
+    _committing = true;
+    const ta = document.getElementById("proseEdit");
+    const note = getNote(currentNoteId);
+    if (ta && note) {
+      note.body = ta.value.replace(/\n*$/, "") + "\n";
+      touch(note); save();
+      const read = document.createElement("div");
+      read.className = "prose"; read.id = "proseRead";
+      ta.replaceWith(read);
+      editing = false;
+      renderProseRead(note);
+      renderConnections(document.getElementById("connections"), note);
+      const meta = document.getElementById("noteMeta");
+      if (meta) meta.textContent = `~/notes/${note.id}.md · created ${prettyDate(note.created)} · updated ${relDate(note.updated)}`;
+      hideSelPop();
+    }
+    editing = false;
+    _committing = false;
+  }
+
+  /* approximate caret offset from a click in the rendered prose (best-effort) */
+  function caretOffsetFromClick(host, e) {
+    // Without a 1:1 source map, just open at end. Good enough; user taps to position
+    // after entering edit. (Returning a large number clamps to end in enterEdit.)
+    return 1e9;
+  }
+
+  /* ---- toolbar actions: all insert raw text at the caret (entering edit if needed) ---- */
+  function bindToolbar(tb, note) {
+    tb.querySelectorAll("[data-tb]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const act = btn.dataset.tb;
+        if (act === "pin") {
+          note.pinned = !note.pinned; touch(note); save();
+          btn.classList.toggle("on", note.pinned);
+          btn.innerHTML = "📌 " + (note.pinned ? "Pinned" : "Pin");
+          toast(note.pinned ? "Pinned to dashboard" : "Unpinned");
+          return;
+        }
+        if (act === "delete") { confirmDelete(note); return; }
+        if (act === "link") { ensureEditing(); openNotePicker({ mode: "insert", textarea: document.getElementById("proseEdit") }); return; }
+
+        // text-inserting actions
+        ensureEditing();
+        const ta = document.getElementById("proseEdit");
+        if (act === "task")    insertLinePrefix(ta, "[ ] ", "Task ");
+        else if (act === "heading") insertLinePrefix(ta, "## ", "Heading");
+        else if (act === "list")    insertLinePrefix(ta, "- ", "");
+        else if (act === "tag")     insertAtCaret(ta, " #tag", -3); // place caret on "tag"
+        autoGrow(ta, 240);
+      });
+    });
+  }
+
+  function ensureEditing() {
+    if (!editing) enterEdit(1e9);
+  }
+
+  // insert a prefix at the start of the current line (or a new line if mid-text)
+  function insertLinePrefix(ta, prefix, placeholder) {
+    const v = ta.value, c = ta.selectionStart;
+    // find start of current line
+    let ls = v.lastIndexOf("\n", c - 1) + 1;
+    const lineSoFar = v.slice(ls, c);
+    let insertPos, text;
+    if (lineSoFar.trim() === "") {
+      // empty line: just add prefix here
+      ta.value = v.slice(0, ls) + prefix + placeholder + v.slice(c);
+      const caret = ls + prefix.length + placeholder.length;
+      ta.setSelectionRange(ls + prefix.length, caret);
+    } else {
+      // non-empty: start a new line below with the prefix
+      const ins = "\n" + prefix + placeholder;
+      ta.value = v.slice(0, c) + ins + v.slice(c);
+      const caret = c + ins.length;
+      ta.setSelectionRange(c + 1 + prefix.length, caret);
+    }
+    ta.focus();
+  }
+  function insertAtCaret(ta, text, caretBack) {
+    const v = ta.value, c = ta.selectionStart;
+    ta.value = v.slice(0, c) + text + v.slice(c);
+    const caret = c + text.length + (caretBack || 0);
+    ta.setSelectionRange(caret - (caretBack ? Math.abs(caretBack) : 0), caret);
+    // simpler: place caret at end of inserted text minus caretBack
+    const end = c + text.length + (caretBack || 0);
+    ta.setSelectionRange(end, end);
+    ta.focus();
+  }
+
+  /* ---- selection popover: when text is selected in editor, offer "Link selection" ---- */
+  const selPop = document.getElementById("selPop");
+  function maybeShowSelPop(ta) {
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    if (e > s && ta.value.slice(s, e).trim().length) {
+      // position the popover near the textarea top (simple, robust)
+      const rect = ta.getBoundingClientRect();
+      const host = document.getElementById("crtScreen").getBoundingClientRect();
+      selPop.style.left = Math.max(8, rect.left - host.left + 8) + "px";
+      selPop.style.top = (rect.top - host.top - 4) + "px";
+      selPop.classList.add("show");
+    } else {
+      hideSelPop();
+    }
+  }
+  function hideSelPop(){ selPop.classList.remove("show"); }
+  document.getElementById("selLinkBtn").addEventListener("mousedown", e => e.preventDefault());
+  document.getElementById("selLinkBtn").addEventListener("click", () => {
+    const ta = document.getElementById("proseEdit");
+    if (!ta) return;
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    const sel = ta.value.slice(s, e);
+    openNotePicker({ mode: "wrap", textarea: ta, selStart: s, selEnd: e, selText: sel });
+  });
+
+  /* ---- connections footer ---- */
+  function renderConnections(host, note) {
+    if (!host) return;
+    const out = outgoingLinks(note);
+    const back = backlinks(note);
+    host.innerHTML =
+      `<div class="conn-row">
+         <div class="conn-label">Links to →</div>
+         <div class="conn-chips">
+           ${out.map(n => `<span class="conn-chip" data-open="${n.id}">${escapeHtml(n.title)}</span>`).join("") || '<span class="empty-hint">none yet</span>'}
+           <span class="conn-chip add" id="connAdd">+ Connect</span>
+         </div>
+       </div>
+       <div class="conn-row">
+         <div class="conn-label">← Backlinks</div>
+         <div class="conn-chips">
+           ${back.map(n => `<span class="conn-chip" data-open="${n.id}">${escapeHtml(n.title)}</span>`).join("") || '<span class="empty-hint">nothing links here</span>'}
+         </div>
+       </div>`;
+    host.querySelectorAll(".conn-chip[data-open]").forEach(c => c.addEventListener("click", () => openNote(c.dataset.open)));
+    host.querySelector("#connAdd").addEventListener("click", () => {
+      openNotePicker({ mode: "connect", note });
+    });
+  }
+
+  function refreshDashIfTasks() { /* dashboard re-renders on view switch; nothing live needed */ }
+
+  /* ===================================================================================
+     [PICKER]  note picker sheet — search existing or create new; powers all linking
+       modes: 'insert'  -> insert [title](niu:id) at caret
+              'wrap'    -> wrap selected text as a link
+              'connect' -> add a manual connection (no inline text)
+     =================================================================================== */
+  function openNotePicker(ctx) {
+    const sheet = sheetEl("🔗 Link to a note", `
+      <input type="text" id="pickSearch" placeholder="Search notes or type a new title…" autocomplete="off" />
+      <div class="pick-list" id="pickList"></div>
+    `, [], { wide: true });
+    const search = sheet.querySelector("#pickSearch");
+    const list = sheet.querySelector("#pickList");
+
+    function paint() {
+      const q = search.value.trim();
+      const ql = q.toLowerCase();
+      let matches = store.notes
+        .filter(n => n.id !== (ctx.note && ctx.note.id) && n.id !== currentNoteId || ctx.mode === "insert" || ctx.mode === "wrap")
+        .filter(n => !ql || n.title.toLowerCase().includes(ql))
+        .slice(0, 30);
+      let html = "";
+      if (q && !noteByTitle(q)) {
+        html += `<div class="pick-item create sel" data-create="1">
+            <span class="pi-title">＋ Create “${escapeHtml(q)}”</span>
+            <span class="pi-ex">new note</span></div>`;
+      }
+      html += matches.map(n =>
+        `<div class="pick-item" data-id="${n.id}">
+            <span class="pi-title">${escapeHtml(n.title)}</span>
+            <span class="pi-ex">${escapeHtml(excerpt(n, 60))}</span></div>`).join("");
+      if (!html) html = `<div class="empty-hint">No matches. Keep typing to create a new note.</div>`;
+      list.innerHTML = html;
+      list.querySelectorAll(".pick-item[data-id]").forEach(it =>
+        it.addEventListener("click", () => choose(getNote(it.dataset.id))));
+      const cr = list.querySelector("[data-create]");
+      if (cr) cr.addEventListener("click", () => choose(createNote(search.value.trim())));
+    }
+    function createNote(title) {
+      const id = uid("note");
+      const n = { id, title: title.slice(0,80), body: "", tags: [], pinned: false,
+        created: todayKey(), updated: todayKey() };
+      store.notes.unshift(n); save();
+      return n;
+    }
+    function choose(target) {
+      if (!target) return;
+      closeOverlay();
+      if (ctx.mode === "connect") {
+        const note = ctx.note;
+        if (!store.connections.some(c => c.from === note.id && c.to === target.id) && target.id !== note.id) {
+          store.connections.push({ from: note.id, to: target.id }); save();
+        }
+        renderConnections(document.getElementById("connections"), getNote(currentNoteId));
+        toast("Connected → " + shortTitle(target.title));
+        return;
+      }
+      const ta = ctx.textarea || document.getElementById("proseEdit");
+      if (!ta) return;
+      const linkMd = (label) => `[${label}](niu:${target.id})`;
+      if (ctx.mode === "wrap") {
+        const before = ta.value.slice(0, ctx.selStart);
+        const after = ta.value.slice(ctx.selEnd);
+        const label = ctx.selText || target.title;
+        ta.value = before + linkMd(label) + after;
+        const caret = (before + linkMd(label)).length;
+        ta.focus(); ta.setSelectionRange(caret, caret);
+      } else { // insert
+        const c = ta.selectionStart;
+        const md = linkMd(target.title);
+        ta.value = ta.value.slice(0, c) + md + ta.value.slice(c);
+        const caret = c + md.length;
+        ta.focus(); ta.setSelectionRange(caret, caret);
+      }
+      autoGrow(ta, 240);
+      toast("Linked → " + shortTitle(target.title));
+    }
+
+    search.addEventListener("input", paint);
+    search.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const sel = list.querySelector(".pick-item.sel") || list.querySelector(".pick-item");
+        if (sel) sel.click();
+      }
+    });
+    if (ctx.selText) search.value = "";
+    paint();
+    setTimeout(() => search.focus(), 30);
+  }
+
+  /* ===================================================================================
+     [TRACK FORM + METRIC STEPPER]
+     =================================================================================== */
+  function openTrackForm() {
+    let type = "habit";
+    const sheet = sheetEl("＋ New Tracker", `
+      <label>NAME</label>
+      <input type="text" id="tfName" placeholder="e.g. Meditate, Sleep, Water…" />
+      <label>TYPE</label>
+      <div class="seg" id="tfType">
+        <button data-t="habit" class="on">Habit (done/not)</button>
+        <button data-t="metric">Metric (number)</button>
+      </div>
+      <label>UNIT (metrics only)</label>
+      <input type="text" id="tfUnit" placeholder="e.g. h, gl, kg, pages" />
+    `, [
+      { label: "Cancel", cls: "", action: closeOverlay },
+      { label: "▶ Add tracker", cls: "primary", action: () => {
+          const name = sheet.querySelector("#tfName").value.trim();
+          if (!name) { toast("Name required"); return; }
+          const unit = type === "metric" ? sheet.querySelector("#tfUnit").value.trim() : "";
+          store.trackers.push({ id: uid("trk"), name: name.slice(0,30), type, unit, log: {} });
+          save(); closeOverlay(); renderDashboard(); toast("Tracker added");
+      }}
+    ]);
+    sheet.querySelectorAll("#tfType button").forEach(b => b.addEventListener("click", () => {
+      type = b.dataset.t;
+      sheet.querySelectorAll("#tfType button").forEach(x => x.classList.toggle("on", x === b));
+    }));
+    setTimeout(() => sheet.querySelector("#tfName").focus(), 30);
+  }
+
+  function openMetricStepper(t, onDone) {
+    const tk = todayKey();
+    let val = t.log[tk] != null ? t.log[tk] : (Object.values(t.log).slice(-1)[0] || 0);
+    const sheet = sheetEl("Log · " + escapeHtml(t.name), `
+      <div class="step-unit">today · ${escapeHtml(t.unit||'value')}</div>
+      <div class="stepper">
+        <button id="stMinus">−</button>
+        <input type="number" id="stVal" step="0.5" value="${val}" />
+        <button id="stPlus">+</button>
+      </div>
+    `, [
+      { label: "Clear", cls: "", action: () => { delete t.log[tk]; save(); closeOverlay(); onDone&&onDone(); toast(t.name+" cleared"); } },
+      { label: "▶ Save", cls: "primary", action: () => {
+          const n = parseFloat(sheet.querySelector("#stVal").value);
+          if (!isNaN(n)) { t.log[tk] = n; save(); }
+          closeOverlay(); onDone&&onDone(); toast(t.name + " = " + (isNaN(n)?'—':n) + " " + (t.unit||''));
+      }}
+    ]);
+    const input = sheet.querySelector("#stVal");
+    sheet.querySelector("#stMinus").addEventListener("click", () => { input.value = (parseFloat(input.value)||0) - 1; });
+    sheet.querySelector("#stPlus").addEventListener("click", () => { input.value = (parseFloat(input.value)||0) + 1; });
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+  }
+
+  /* ===================================================================================
+     [ALL]  all-notes / search list
+     =================================================================================== */
+  function renderAllNotes(prefillQuery) {
+    const v = document.getElementById("view-all");
+    v.innerHTML =
+      `<div class="sec-label">All Notes · Search</div>
+       <div class="searchbar">
+         <input id="allSearch" type="text" placeholder="Search titles, body, #tags…" autocomplete="off" />
+         <button class="btn primary sm" id="allNew">＋ New</button>
+       </div>
+       <div id="allList" style="margin-top:12px"></div>`;
+    const search = v.querySelector("#allSearch");
+    const list = v.querySelector("#allList");
+
+    function paint() {
+      const q = search.value.trim().toLowerCase();
+      let notes = [...store.notes].sort((a,b) => (b.updated||"").localeCompare(a.updated||""));
+      if (q) {
+        notes = notes.filter(n => {
+          if (q.startsWith("#")) return (n.tags||[]).some(t => ("#"+t).includes(q)) || n.body.toLowerCase().includes(q);
+          return n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q)
+              || (n.tags||[]).some(t => t.toLowerCase().includes(q));
+        });
+      }
+      if (!notes.length) { list.innerHTML = `<div class="empty-hint">No notes match “${escapeHtml(search.value)}”.</div>`; return; }
+      list.innerHTML = notes.map(n =>
+        `<div class="note-row" data-open="${n.id}">
+           <span class="nr-title">${escapeHtml(n.title)}${n.pinned?' 📌':''}</span>
+           <span class="nr-ex">${escapeHtml(excerpt(n, 80))}</span>
+           <span class="nr-meta">${relDate(n.updated)}</span>
+         </div>`).join("");
+      list.querySelectorAll(".note-row").forEach(r => r.addEventListener("click", () => openNote(r.dataset.open)));
+    }
+    search.addEventListener("input", paint);
+    v.querySelector("#allNew").addEventListener("click", () => {
+      const id = uid("note");
+      store.notes.unshift({ id, title: "Untitled", body: "", tags: [], pinned: false, created: todayKey(), updated: todayKey() });
+      save(); openNote(id);
+    });
+    if (prefillQuery) search.value = prefillQuery;
+    paint();
+  }
+
+  /* ===================================================================================
+     [GRAPH]  force-graph over the note store
+     =================================================================================== */
+  let Graph = null;
+  const GREEN = "#33ff66", CORE = "#c8ffd0", AMBER = "#ffb000", AMBER_CORE = "#ffe6b0", CRT_BG = "#050805";
+  let gHover = null, gSelected = null;
+  const gNeighbors = new Set(), gLinks = new Set();
+
+  function hexA(hex, a){
+    const h = hex.replace("#","");
+    return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`;
+  }
+  function storeToGraph() {
+    const nodes = store.notes.map(n => ({ id: n.id, title: n.title, neighbors: [], links: [], deg: 0 }));
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    const links = []; const seen = new Set();
+    function addEdge(a, b) {
+      if (!byId.has(a) || !byId.has(b) || a === b) return;
+      const key = a < b ? a+"|"+b : b+"|"+a;
+      if (seen.has(key)) return; seen.add(key);
+      links.push({ source: a, target: b });
+    }
+    store.notes.forEach(n => {
+      (n.body||"").replace(/\]\(niu:([a-z0-9\-]+)\)/gi, (_, id) => { addEdge(n.id, id); return _; });
+    });
+    store.connections.forEach(c => addEdge(c.from, c.to));
+    links.forEach(l => {
+      const a = byId.get(l.source), b = byId.get(l.target);
+      a.neighbors.push(b); b.neighbors.push(a); a.links.push(l); b.links.push(l);
+    });
+    nodes.forEach(n => n.deg = n.neighbors.length);
+    return { nodes, links, byId };
+  }
+
+  function ensureGraph() {
+    if (graphInited) return;
+    graphInited = true;
+    const el = document.getElementById("graph");
+    Graph = ForceGraph()(el)
+      .backgroundColor("rgba(0,0,0,0)")
+      .nodeId("id")
+      .nodeRelSize(4)
+      .cooldownTicks(120).warmupTicks(40)
+      .d3AlphaDecay(0.025).d3VelocityDecay(0.3)
+      .nodeVal(n => 0.4 + 0.18 * n.deg)
+      .linkColor(() => "rgba(51,255,102,0.25)")
+      .linkWidth(l => gLinks.has(l) ? 2 : 0.6)
+      .linkDirectionalParticles(l => gLinks.has(l) ? 4 : 2)
+      .linkDirectionalParticleWidth(l => gLinks.has(l) ? 2.4 : 1.4)
+      .linkDirectionalParticleSpeed(l => gLinks.has(l) ? 0.012 : 0.009)
+      .linkDirectionalParticleColor(l => gLinks.has(l) ? AMBER : "rgba(125,255,176,0.8)")
+      .nodeCanvasObjectMode(() => "replace")
+      .nodeCanvasObject((node, ctx, scale) => {
+        const isSel = node === gSelected;
+        const hl = node === gHover || gNeighbors.has(node) || isSel;
+        const glow = isSel ? AMBER : GREEN, coreC = isSel ? AMBER_CORE : CORE;
+        let alpha = 1;
+        if (gHover) alpha = (node === gHover || gNeighbors.has(node)) ? 1 : 0.13;
+        const r = 3 + Math.sqrt(node.deg) * 1.6 + (isSel ? 1.6 : 0);
+        ctx.save(); ctx.globalAlpha = alpha;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.shadowColor = glow; ctx.shadowBlur = hl ? 22 : 12;
+        ctx.fillStyle = hexA(glow, hl ? 0.18 : 0.12);
+        ctx.beginPath(); ctx.arc(node.x, node.y, r*1.05, 0, 6.2832); ctx.fill();
+        ctx.shadowBlur = hl ? 10 : 6; ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(node.x, node.y, r, 0, 6.2832); ctx.fill();
+        ctx.globalCompositeOperation = "source-over"; ctx.shadowBlur = 0;
+        if (isSel) { ctx.fillStyle = CRT_BG; ctx.beginPath(); ctx.arc(node.x, node.y, r*0.5, 0, 6.2832); ctx.fill(); }
+        ctx.fillStyle = coreC; ctx.beginPath(); ctx.arc(node.x, node.y, r*0.42, 0, 6.2832); ctx.fill();
+        if (isSel) { ctx.strokeStyle = hexA(AMBER, 0.95); ctx.lineWidth = 1.4/scale; ctx.beginPath(); ctx.arc(node.x, node.y, r*1.7, 0, 6.2832); ctx.stroke(); }
+        if (hl || scale > 1.3) {
+          const fs = Math.max(10, 12/scale);
+          ctx.font = fs + "px 'Share Tech Mono', monospace";
+          ctx.textAlign = "center"; ctx.textBaseline = "top";
+          ctx.fillStyle = hl ? coreC : hexA(GREEN, 0.9);
+          ctx.shadowColor = glow; ctx.shadowBlur = hl ? 7 : 3;
+          ctx.fillText(node.title, node.x, node.y + r*1.8 + 1);
+          ctx.shadowBlur = 0;
+        }
+        ctx.restore();
+      })
+      .nodePointerAreaPaint((node, color, ctx) => {
+        const r = 3 + Math.sqrt(node.deg)*1.6 + (node === gSelected ? 1.6 : 0);
+        ctx.fillStyle = color; ctx.beginPath(); ctx.arc(node.x, node.y, r*1.9+4, 0, 6.2832); ctx.fill();
+      })
+      .onNodeHover(node => {
+        gNeighbors.clear(); gLinks.clear(); gHover = node || null;
+        if (node) { node.neighbors.forEach(n => gNeighbors.add(n)); node.links.forEach(l => gLinks.add(l)); }
+        document.getElementById("graph").style.cursor = node ? "pointer" : "default";
+      })
+      .onNodeClick(node => { gSelected = node; openNote(node.id); });
+    Graph.d3Force("link").distance(42).strength(0.9);
+    Graph.d3Force("charge").strength(-95);
+  }
+
+  function refreshGraph(focusNoteId) {
+    const g = storeToGraph();
+    gSelected = focusNoteId ? g.byId.get(focusNoteId) : (currentNoteId ? g.byId.get(currentNoteId) : null);
+    Graph.graphData({ nodes: g.nodes, links: g.links });
+    let fitted = false;
+    Graph.onEngineStop(() => { fitted = true; if (gSelected) { Graph.centerAt(gSelected.x, gSelected.y, 500); Graph.zoom(2.0, 500); } else Graph.zoomToFit(500, 50); });
+    setTimeout(() => { if (!fitted) Graph.zoomToFit(700, 50); }, 700);
+  }
+
+  function sizeGraph() {
+    const s = document.getElementById("crtScreen");
+    if (Graph) Graph.width(s.clientWidth).height(s.clientHeight);
+  }
+  window.addEventListener("resize", () => { if (currentView === "graph") sizeGraph(); });
+
+  /* ===================================================================================
+     [UI UTILITIES]  overlay/sheet builder, toast, autoGrow, confirm
+     =================================================================================== */
+  const overlay = document.getElementById("overlay");
+  function closeOverlay(){ overlay.classList.remove("show"); overlay.innerHTML = ""; }
+  overlay.addEventListener("click", e => { if (e.target === overlay) closeOverlay(); });
+
+  // builds a sheet; foot buttons = [{label, cls, action}]; returns the sheet element
+  function sheetEl(title, bodyHtml, footButtons, opts) {
+    overlay.innerHTML =
+      `<div class="sheet">
+         <div class="sheet-head">${escapeHtml(title)}<span class="x" id="sheetX">✕</span></div>
+         <div class="sheet-body">${bodyHtml}</div>
+         ${footButtons && footButtons.length ? `<div class="sheet-foot" id="sheetFoot"></div>` : ''}
+       </div>`;
+    overlay.classList.add("show");
+    const sheet = overlay.querySelector(".sheet");
+    sheet.querySelector("#sheetX").addEventListener("click", closeOverlay);
+    if (footButtons && footButtons.length) {
+      const foot = sheet.querySelector("#sheetFoot");
+      footButtons.forEach(b => {
+        const btn = document.createElement("button");
+        btn.className = "btn " + (b.cls || "");
+        btn.textContent = b.label;
+        btn.addEventListener("click", b.action);
+        foot.appendChild(btn);
+      });
+    }
+    return sheet;
+  }
+
+  function confirmDelete(note) {
+    sheetEl("Delete note?", `<p style="color:var(--crt-dim)">“${escapeHtml(note.title)}” will be removed. Links from other notes will show as broken.</p>`, [
+      { label: "Cancel", cls: "", action: closeOverlay },
+      { label: "🗑 Delete", cls: "amber", action: () => {
+          store.notes = store.notes.filter(n => n.id !== note.id);
+          store.connections = store.connections.filter(c => c.from !== note.id && c.to !== note.id);
+          save(); closeOverlay();
+          currentNoteId = null;
+          setView("dash");
+          toast("Note deleted");
+      }}
+    ]);
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+  }
+
+  function autoGrow(ta, min) {
+    ta.style.height = "auto";
+    ta.style.height = Math.max(min || 0, ta.scrollHeight + 2) + "px";
+  }
+
+  /* ===================================================================================
+     [BOOT]  init order
+     =================================================================================== */
+  // top tabs + bottom nav
+  document.querySelectorAll(".tab, .bn-btn").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+  document.getElementById("fab").addEventListener("click", () => {
+    setView("dash");
+    setTimeout(() => { const c = document.getElementById("capInput"); if (c) c.focus(); }, 60);
+  });
+
+  // global key: '/' to focus search-ish (open All), Esc closes overlay
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") { if (overlay.classList.contains("show")) closeOverlay(); else hideSelPop(); }
+  });
+
+  const bootEl = document.getElementById("boot");
+  const BOOT_LINES = [
+    "NIU NOTE v0.2  (P1 phosphor)",
+    "© 19XX NIU SYSTEMS — plain prose, no syntax required",
+    "",
+    "self-test ............... OK",
+    "mounting vault ~/notes/ .. loading",
+    "trackers .git............. OK",
+    "",
+    "> boot dashboard",
+  ];
+
+  function runBoot(done) {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { bootEl.classList.add("done"); done(); return; }
+    let i = 0, txt = "";
+    const tick = setInterval(() => {
+      txt += (i ? "\n" : "") + BOOT_LINES[i];
+      bootEl.textContent = txt;
+      if (++i >= BOOT_LINES.length) {
+        clearInterval(tick);
+        setTimeout(() => { bootEl.classList.add("done"); done(); }, 380);
+      }
+    }, 95);
+  }
+
+  function init() {
+    if (!load()) { seed(); save(); }
+    // ensure today's daily note exists (so Today + capture-to-today work)
+    dailyNote(); save();
+    document.getElementById("winTitle").textContent =
+      "niu://note — " + store.notes.length + " notes — P1";
+    setView("dash");
+    updateBadges();
+  }
+
+  // marked config: keep it permissive; we handle links/tasks ourselves pre-parse
+  if (window.marked && marked.setOptions) marked.setOptions({ breaks: true, gfm: true });
+
+  runBoot(init);
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="JS monogram">
+  <style>
+    rect { fill: #be3d28; }
+    text { fill: #f5f4f0; }
+    @media (prefers-color-scheme: dark) {
+      rect { fill: #f0654a; }
+      text { fill: #18171a; }
+    }
+  </style>
+  <rect width="64" height="64" rx="14"/>
+  <text x="32" y="34" text-anchor="middle" dominant-baseline="central"
+        font-family="'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif"
+        font-size="30" font-weight="700" letter-spacing="-1">JS</text>
+</svg>

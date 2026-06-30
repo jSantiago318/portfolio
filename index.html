@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f4f0" />
+
+    <!-- Set the theme before first paint to avoid a flash (reads the user's saved
+         choice, else the OS preference). Mirrors src/hooks/useTheme.ts. -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("theme");
+          var dark = saved ? saved === "dark"
+                           : window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (dark) document.documentElement.classList.add("dark");
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute("content", dark ? "#18171a" : "#f5f4f0");
+        } catch (e) {}
+      })();
+    </script>
+
+    <title>Joshua Santiago Ibarra — Software Engineer</title>
+    <meta
+      name="description"
+      content="Joshua Santiago Ibarra — full-stack software engineer with research roots in real-time data systems and mobile apps, now working at the intersection of software and applied AI."
+    />
+    <meta name="author" content="Joshua Santiago Ibarra" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Open Graph / Twitter. TODO: set url + a real 1200x630 og-image before launch. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Joshua Santiago Ibarra — Software Engineer" />
+    <meta
+      property="og:description"
+      content="Full-stack engineer with research roots in real-time data systems and mobile apps, now at the intersection of software and applied AI."
+    />
+    <!-- TODO: confirm canonical URL (GitHub Pages by default; change if a Vercel/custom domain). -->
+    <meta property="og:url" content="https://jsantiago318.github.io/" />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Joshua Santiago Ibarra — Software Engineer" />
+    <meta
+      name="twitter:description"
+      content="Full-stack engineer with research roots in real-time data systems and mobile apps, now at the intersection of software and applied AI."
+    />
+    <meta name="twitter:image" content="/og-image.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
