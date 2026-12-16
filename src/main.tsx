@@ -1,10 +1,7 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
+import '@fontsource-variable/schibsted-grotesk';
+import '@fontsource-variable/atkinson-hyperlegible-next';
+import './styles.css';
+import { hydrateRoot } from 'react-dom/client';
+import { App } from './App';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+hydrateRoot(document.getElementById('root')!, <App />);

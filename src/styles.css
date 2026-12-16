@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/* Tokens. Light is the default; dark follows the system unless the visitor picks one. */
+:root {
+  color-scheme: light;
+  --bg: #F7F5F2;
+  --surface: #EFECE7;
+  --ink: #151413;
+  --muted: #5F5A54;
+  --line: #E1DCD5;
+  --line-strong: #BDB6AD;
+  --accent: #F97316;      /* Typing Kitties orange: focus, rules, markers, "play" */
+  --accent-ink: #B4460A;  /* orange that passes as text on the light ground */
+  --on-ink: #F7F5F2;
+  --stage: #141210;       /* the frame around game footage, both themes */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0F0F0F; --surface: #181716; --ink: #EEEBE6; --muted: #A29C94;
+    --line: #2A2826; --line-strong: #48443F; --accent-ink: #FB8C3C; --on-ink: #0F0F0F;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0F0F0F; --surface: #181716; --ink: #EEEBE6; --muted: #A29C94;
+  --line: #2A2826; --line-strong: #48443F; --accent-ink: #FB8C3C; --on-ink: #0F0F0F;
+}
+
+/* The ground's grain: one faint level, one grain = one sprite pixel (2 CSS px). Plates (bg-surface) stay flat. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body { background-image: url(./assets/grain-dark.png); } }
+:root[data-theme="dark"] body { background-image: url(./assets/grain-dark.png); }
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-ink: var(--on-ink);
+  --color-stage: var(--stage);
+  --font-display: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
+  --font-body: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
+}
+
+@layer base {
+  html { scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body {
+    margin: 0; background: var(--bg) url(./assets/grain-light.png) 0 0 / 256px 256px; color: var(--ink);
+    font: 400 17px/1.6 var(--font-body);
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  a { color: inherit; text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
+  a:hover { text-decoration-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+}
+
+/* The shipped index: a report's table of contents. */
+.toc-row { position: relative; }
+.toc-row::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+  background: var(--accent); transform: scaleX(0); transform-origin: left;
+  transition: transform .35s cubic-bezier(.2,.7,.2,1);
+}
+.toc-row[data-on="true"]::after { transform: scaleX(1); }
+.leader { border-bottom: 2px dotted var(--line-strong); transform: translateY(-6px); opacity: .7; }
+
+/* Out first (120ms), then in (200ms, from 100ms): never two figures at once. */
+.pane { opacity: 0; transition: opacity .12s ease-in; }
+.pane[data-on="true"] { opacity: 1; transition: opacity .2s ease-out .1s; }
+
+/* Figures: drawn like a technical report, in the page's own colours. */
+.fig { width: 100%; height: auto; font: 500 13px var(--font-body); }
+.fig text { text-anchor: middle; fill: var(--ink); }
+.fig .s { fill: var(--muted); font-size: 13px; }
+.fig .b { font-weight: 700; }
+.fig rect { fill: var(--bg); stroke: var(--line-strong); stroke-width: 1; }
+.fig .key rect { stroke: var(--accent); stroke-width: 2; }
+.fig .chip rect { fill: transparent; stroke-dasharray: 3 3; }
+.fig .wire { fill: none; stroke: var(--muted); stroke-width: 1.2; opacity: .7; }
+
+/* Cats on the ledges: the parent's border-top is the floor. */
+.ledge { position: absolute; left: 0; right: 0; bottom: calc(100% + 1px); height: 36px; pointer-events: none; }
+.cat {
+  position: absolute; bottom: 0; left: calc(var(--at-n) - 50px); width: 100px; height: 36px;
+  background: var(--coat) no-repeat; background-size: 1300px 396px; image-rendering: pixelated;
+}
+@media (min-width: 1024px) { .cat { left: calc(var(--at-w) - 50px); } }
+:root[data-theme="dark"] .cat[data-dark] { background-image: var(--coat-dark); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cat[data-dark] { background-image: var(--coat-dark); } }
+.cat-hit { position: absolute; left: 22px; top: 0; width: 56px; height: 36px; pointer-events: auto; }
+
+/* Theme toggle shows the theme it switches to. */
+.i-sun { display: none; }
+:root[data-theme="dark"] .i-sun { display: block; }
+:root[data-theme="dark"] .i-moon { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .i-sun { display: block; }
+  :root:not([data-theme]) .i-moon { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toc-row::after, .pane { transition: none; }
+}
+@media (forced-colors: active) {
+  body { background-image: none; }
+  .ledge { display: none; }
+  .toc-row[data-on="true"]::after { background: Highlight; }
+  .fig rect { stroke: CanvasText; }
+  .fig .wire { stroke: CanvasText; }
+}
+@media print {
+  .no-print { display: none !important; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .8em; }
+}

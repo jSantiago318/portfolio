@@ -2,61 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5f4f0" />
-
-    <!-- Set the theme before first paint to avoid a flash (reads the user's saved
-         choice, else the OS preference). Mirrors src/hooks/useTheme.ts. -->
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem("theme");
-          var dark = saved ? saved === "dark"
-                           : window.matchMedia("(prefers-color-scheme: dark)").matches;
-          if (dark) document.documentElement.classList.add("dark");
-          var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute("content", dark ? "#18171a" : "#f5f4f0");
-        } catch (e) {}
-      })();
-    </script>
-
-    <title>Joshua Santiago Ibarra — Software Engineer</title>
-    <meta
-      name="description"
-      content="Joshua Santiago Ibarra — full-stack software engineer with research roots in real-time data systems and mobile apps, now working at the intersection of software and applied AI."
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Joshua Santiago Ibarra · Software Developer, full-stack engineer</title>
+    <meta name="description" content="Software developer in Puerto Rico, working full-stack at Oxford Tutors. I also built Typing Kitties, a browser typing game on my own engine, and spent four years on real-time transit research." />
     <meta name="author" content="Joshua Santiago Ibarra" />
+    <meta name="theme-color" content="#F7F5F2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0F0F0F" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://josanti.vercel.app/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-
-    <!-- Open Graph / Twitter. TODO: set url + a real 1200x630 og-image before launch. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Joshua Santiago Ibarra — Software Engineer" />
-    <meta
-      property="og:description"
-      content="Full-stack engineer with research roots in real-time data systems and mobile apps, now at the intersection of software and applied AI."
-    />
-    <!-- TODO: confirm canonical URL (GitHub Pages by default; change if a Vercel/custom domain). -->
-    <meta property="og:url" content="https://jsantiago318.github.io/" />
-    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:url" content="https://josanti.vercel.app/" />
+    <meta property="og:title" content="Joshua Santiago Ibarra · Software Developer" />
+    <meta property="og:description" content="Software developer in Puerto Rico, at Oxford Tutors. Builder of Typing Kitties, and four years of real-time transit research." />
+    <meta property="og:image" content="https://josanti.vercel.app/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Joshua Santiago Ibarra. Software Developer, full-stack engineer, Puerto Rico." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Joshua Santiago Ibarra — Software Engineer" />
-    <meta
-      name="twitter:description"
-      content="Full-stack engineer with research roots in real-time data systems and mobile apps, now at the intersection of software and applied AI."
-    />
-    <meta name="twitter:image" content="/og-image.png" />
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Inter:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <script>
+      try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--app--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
