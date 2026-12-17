@@ -1,122 +1,193 @@
 @import "tailwindcss";
 
-/* Tokens. Light is the default; dark follows the system unless the visitor picks one. */
+/* v6 tokens: a street corner in Puerto Rico at dusk. Night overhead, the dusk steps in flat bands at the horizon;
+   yellow is the one action colour (the colmado's sign); pink is only the neon.
+   Type sizes: 14, 17, 21, 24, 32 and the name. Spacing: 4, 8, 12, 16, 24, 32, 48, 64. No radii (pixel world). */
 :root {
-  color-scheme: light;
-  --bg: #F7F5F2;
-  --surface: #EFECE7;
-  --ink: #151413;
-  --muted: #5F5A54;
-  --line: #E1DCD5;
-  --line-strong: #BDB6AD;
-  --accent: #F97316;      /* Typing Kitties orange: focus, rules, markers, "play" */
-  --accent-ink: #B4460A;  /* orange that passes as text on the light ground */
-  --on-ink: #F7F5F2;
-  --stage: #141210;       /* the frame around game footage, both themes */
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0F0F0F; --surface: #181716; --ink: #EEEBE6; --muted: #A29C94;
-    --line: #2A2826; --line-strong: #48443F; --accent-ink: #FB8C3C; --on-ink: #0F0F0F;
-  }
-}
-:root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0F0F0F; --surface: #181716; --ink: #EEEBE6; --muted: #A29C94;
-  --line: #2A2826; --line-strong: #48443F; --accent-ink: #FB8C3C; --on-ink: #0F0F0F;
+  --night: #221840;
+  --dusk-1: #2E1F52;
+  --dusk-2: #46285E;
+  --dusk-3: #6B3466;
+  --dusk-4: #9C4467;
+  --dusk-5: #D0626A;
+  --dusk-6: #EE8C6E;
+  --ink: #FFF4E6;
+  --dim: #E3D3E3;
+  --road: #2F2A38;
+  --road-line: #3B3546;
+  --road-ink: #D9CFE0;
+  --sign: #FFD23F;
+  --sign-hover: #FFDF70;
+  --shadow: #120C24;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --display: "Pixelify Sans", "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --text: "Atkinson Hyperlegible Next Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* The ground's grain: one faint level, one grain = one sprite pixel (2 CSS px). Plates (bg-surface) stay flat. */
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body { background-image: url(./assets/grain-dark.png); } }
-:root[data-theme="dark"] body { background-image: url(./assets/grain-dark.png); }
+html, body { overflow-x: clip; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--night); color: var(--ink); font: 400 17px/1.55 var(--text); -webkit-font-smoothing: antialiased;
+  container-type: inline-size; }
+/* The street's scale: whole numbers on desktop so the pixels stay square; 2.5 on phones (5 device px a pixel at 2x),
+   so one shop fills most of the width and the next one shows at the edge. Everything lines up on it. */
+body > * { --s: 2; }
+@container (max-width: 599px) { body > * { --s: 2.5; } }
+@container (min-width: 1080px) { body > * { --s: 3; } }
+@container (min-width: 1440px) { body > * { --s: 4; } }
 
-@theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
-  --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-on-ink: var(--on-ink);
-  --color-stage: var(--stage);
-  --font-display: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
-  --font-body: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
-}
+a { color: inherit; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--sign); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 16px; top: -64px; z-index: 10; padding: 12px 16px; background: var(--sign); color: var(--night); font-weight: 700; }
+.skip:focus { top: 16px; }
+/* One gutter for the whole page: the left edge of the first shop, the right edge of the last. */
+.wrap { width: min(100% - 32px, calc(340px * var(--s))); margin-inline: auto; }
 
-@layer base {
-  html { scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; }
-  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
-  body {
-    margin: 0; background: var(--bg) url(./assets/grain-light.png) 0 0 / 256px 256px; color: var(--ink);
-    font: 400 17px/1.6 var(--font-body);
-    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-  }
-  h1, h2, h3 { text-wrap: balance; }
-  p { text-wrap: pretty; }
-  a { color: inherit; text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
-  a:hover { text-decoration-color: var(--accent); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
-  ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-}
+/* ---- the sky */
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+.mark { font: 700 24px var(--display); letter-spacing: .04em; text-decoration: none; padding: 12px 0; }
+.bar ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 24px; margin: 0; padding: 0; list-style: none; }
+.bar ul a { display: block; padding: 12px 0; font-weight: 600; text-decoration: none; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .bar ul a:hover { text-decoration: underline; text-underline-offset: 4px; } }
+@container (max-width: 599px) { .bar ul { column-gap: 16px; } }
 
-/* The shipped index: a report's table of contents. */
-.toc-row { position: relative; }
-.toc-row::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
-  background: var(--accent); transform: scaleX(0); transform-origin: left;
-  transition: transform .35s cubic-bezier(.2,.7,.2,1);
-}
-.toc-row[data-on="true"]::after { transform: scaleX(1); }
-.leader { border-bottom: 2px dotted var(--line-strong); transform: translateY(-6px); opacity: .7; }
+.sky { position: relative; padding-bottom: 64px; box-shadow: inset 0 -24px 0 var(--dusk-2), inset 0 -48px 0 var(--dusk-1); }
+.stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; shape-rendering: crispEdges; }
+@container (max-width: 760px) { .stars { display: none; } }
+.hello-wrap { position: relative; }
+.hello { padding-top: 0; }
+.byline { margin: 0; padding-right: 64px; color: var(--dim); }
+h1 { margin: 4px 0 0; font: 700 clamp(44px, 5.4vw, 80px)/1 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+@container (min-width: 600px) and (max-width: 1023px) { h1 { font-size: 50px; padding-right: 72px; } }
+.line { margin: 16px 0 0; max-width: 46ch; font-size: 21px; line-height: 1.5; text-wrap: pretty; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-top: 24px; }
+.acts a:not(.btn) { padding: 12px 0; font-weight: 600; text-underline-offset: 4px; }
+/* The one action. Its hard shadow is the pixel world's key: pressing moves the button into it (a written override). */
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; white-space: nowrap; background: var(--sign); color: var(--night);
+  font: 700 21px var(--display); text-decoration: none; box-shadow: 4px 4px 0 var(--shadow);
+  transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.btn:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--shadow); }
+@media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--sign-hover); } }
 
-/* Out first (120ms), then in (200ms, from 100ms): never two figures at once. */
-.pane { opacity: 0; transition: opacity .12s ease-in; }
-.pane[data-on="true"] { opacity: 1; transition: opacity .2s ease-out .1s; }
+.moon { position: absolute; right: 0; top: 0; width: 64px; height: 64px; padding: 8px; border: 0; background: none; cursor: pointer;
+  transition: filter 300ms var(--ease-out); }
+.moon span { display: block; width: 100%; height: 100%; background: #FFE9A8;
+  clip-path: polygon(25% 0, 75% 0, 75% 9%, 91% 9%, 91% 25%, 100% 25%, 100% 75%, 91% 75%, 91% 91%, 75% 91%, 75% 100%, 25% 100%, 25% 91%, 9% 91%, 9% 75%, 0 75%, 0 25%, 9% 25%, 9% 9%, 25% 9%); }
+.moon[aria-pressed="true"] { filter: drop-shadow(0 0 12px #FFE9A899); }
+.moon[aria-pressed="true"] span { background: #FFF8E1; }
+@container (max-width: 599px) { .moon { width: 48px; height: 48px; padding: 8px; } }
 
-/* Figures: drawn like a technical report, in the page's own colours. */
-.fig { width: 100%; height: auto; font: 500 13px var(--font-body); }
-.fig text { text-anchor: middle; fill: var(--ink); }
-.fig .s { fill: var(--muted); font-size: 13px; }
-.fig .b { font-weight: 700; }
-.fig rect { fill: var(--bg); stroke: var(--line-strong); stroke-width: 1; }
-.fig .key rect { stroke: var(--accent); stroke-width: 2; }
-.fig .chip rect { fill: transparent; stroke-dasharray: 3 3; }
-.fig .wire { fill: none; stroke: var(--muted); stroke-width: 1.2; opacity: .7; }
+/* ---- the street: one strip that holds the art and its labels; on phones it snaps one shop at a time */
+.strip { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #6F6862 transparent; }
+@container (max-width: 599px) { .strip { scroll-snap-type: x mandatory; } .shop { scroll-snap-align: center; } }
+.street-row { min-width: calc(360px * var(--s)); background: var(--dusk-2);
+  box-shadow: inset 0 calc(-2px * var(--s)) 0 var(--road), inset 0 calc(-4px * var(--s)) 0 #6F6862, inset 0 calc(-11px * var(--s)) 0 #B5AAA2,
+    inset 0 calc(-12px * var(--s)) 0 #8E847C, inset 0 calc(-24px * var(--s)) 0 var(--dusk-6), inset 0 calc(-39px * var(--s)) 0 var(--dusk-5),
+    inset 0 calc(-55px * var(--s)) 0 var(--dusk-4), inset 0 calc(-76px * var(--s)) 0 var(--dusk-3); }
+.street { position: relative; width: calc(360px * var(--s)); height: calc(92px * var(--s)); margin-inline: auto; }
+.street > svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+.sign-type { font-family: var(--display); font-weight: 700; }
+.street a { cursor: pointer; }
+.glow { opacity: 0; transition: opacity 200ms var(--ease-out); }
+.street a:hover .glow,
+.work:has(.shop-rebajon a:is(:hover, :focus-visible)) .g-rebajon .glow,
+.work:has(.shop-kitties a:is(:hover, :focus-visible)) .g-kitties .glow,
+.work:has(.shop-transit a:is(:hover, :focus-visible)) .g-transit .glow { opacity: 1; }
 
-/* Cats on the ledges: the parent's border-top is the floor. */
-.ledge { position: absolute; left: 0; right: 0; bottom: calc(100% + 1px); height: 36px; pointer-events: none; }
-.cat {
-  position: absolute; bottom: 0; left: calc(var(--at-n) - 50px); width: 100px; height: 36px;
-  background: var(--coat) no-repeat; background-size: 1300px 396px; image-rendering: pixelated;
-}
-@media (min-width: 1024px) { .cat { left: calc(var(--at-w) - 50px); } }
-:root[data-theme="dark"] .cat[data-dark] { background-image: var(--coat-dark); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cat[data-dark] { background-image: var(--coat-dark); } }
-.cat-hit { position: absolute; left: 22px; top: 0; width: 56px; height: 36px; pointer-events: auto; }
+/* lights: off at dusk, on with the moon (or by typing "luces") */
+.neon { fill: #B04A6E; }
+.cone { opacity: 0; transition: opacity 400ms var(--ease-out); }
+.win { transition: fill 400ms var(--ease-out); }
+.street[data-lit] .neon { fill: #FF5C8A; animation: flicker 900ms steps(1) 1 both; }
+.street[data-lit] .cone { opacity: .2; }
+.street[data-lit] .bulb { fill: #FFF4C2; }
+.street[data-lit] .win { fill: #FFEFC2; }
+.street[data-lit] .glow { opacity: .55; }
+@keyframes flicker { 0% { opacity: .2 } 20% { opacity: 1 } 32% { opacity: .35 } 44% { opacity: 1 } 60% { opacity: .5 } 70%, 100% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .street[data-lit] .neon { animation: none; } }
 
-/* Theme toggle shows the theme it switches to. */
-.i-sun { display: none; }
-:root[data-theme="dark"] .i-sun { display: block; }
-:root[data-theme="dark"] .i-moon { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .i-sun { display: block; }
-  :root:not([data-theme]) .i-moon { display: none; }
-}
+/* cats: one sprite atlas per coat, a one-pixel night outline; the engine moves --x and steps --f (frame) and --r (row) */
+.cats { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } /* cats enter past the poles, never pop in */
+.cat { position: absolute; left: 0; top: 0; width: calc(50px * var(--s)); height: calc(18px * var(--s));
+  background: var(--coat) no-repeat; background-size: calc(650px * var(--s)) calc(198px * var(--s));
+  background-position: calc(var(--f, 0) * -50px * var(--s)) calc(var(--r, 1) * -18px * var(--s));
+  image-rendering: pixelated;
+  filter: drop-shadow(calc(1px * var(--s)) 0 0 var(--night)) drop-shadow(calc(-1px * var(--s)) 0 0 var(--night)) drop-shadow(0 calc(-1px * var(--s)) 0 var(--night));
+  transform: translate(calc(var(--x) * var(--s) * 1px), calc((var(--y) - 18) * var(--s) * 1px)) scaleX(var(--dir, 1)); }
+.cat.called { animation: step-out 160ms var(--ease-out) both; }
+@keyframes step-out { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cat.called { animation: none; } }
+.bubble { position: absolute; left: 0; top: 0; padding: 2px 8px; background: var(--ink); color: var(--night); font: 700 14px/1.3 var(--display);
+  white-space: nowrap; box-shadow: 2px 2px 0 var(--shadow);
+  transform: translate(calc(var(--x) * var(--s) * 1px), calc(var(--y) * var(--s) * 1px));
+  transition: opacity 400ms var(--ease-out); }
+.bubble.gone { opacity: 0; }
+.bubble.die-says { transform: translate(calc((var(--x) + 25) * var(--s) * 1px), calc((var(--y) - 18) * var(--s) * 1px)) translate(-50%, calc(-100% - 4px)); }
+.call { position: absolute; left: 0; right: 0; top: calc(79px * var(--s)); height: max(28px, calc(11px * var(--s))); padding: 0; border: 0; background: none; cursor: pointer; }
+.call span { position: absolute; left: 8px; bottom: 100%; padding: 2px 8px; background: var(--ink); color: var(--night); font: 700 14px var(--display); opacity: 0; }
+.call:focus-visible { outline-offset: -3px; }
+.call:focus-visible span { opacity: 1; }
+/* the d20: drawn 10 street pixels wide on the same grid, its button never under 44px */
+.die { --d: max(44px, calc(11px * var(--s))); position: absolute; z-index: 1; display: grid; place-items: center;
+  left: calc(229px * var(--s) - var(--d) / 2); top: calc(83px * var(--s) - var(--d) / 2); width: var(--d); height: var(--d);
+  padding: 0; border: 0; background: none; cursor: pointer; }
+.die svg { display: block; width: calc(11px * var(--s)); height: calc(11px * var(--s)); shape-rendering: crispEdges; }
+.die[data-rolling] svg { animation: tumble 500ms steps(4) 1; }
+@keyframes tumble { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .die[data-rolling] svg { animation: none; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .toc-row::after, .pane { transition: none; }
-}
+/* ---- the road: one label under each shop, CTAs on one baseline */
+.road { min-width: calc(360px * var(--s)); background: var(--road); border-top: 4px solid var(--road-line); }
+.shops { display: grid; width: calc(360px * var(--s)); margin: 0 auto; padding: 0; list-style: none; align-items: stretch;
+  grid-template-columns: 10fr 108fr 10fr 96fr 34fr 96fr 6fr; }
+.shop { display: flex; }
+.shop:nth-child(1) { grid-column: 2; } .shop:nth-child(2) { grid-column: 4; } .shop:nth-child(3) { grid-column: 6; }
+.shop a { display: flex; flex-direction: column; flex: 1; padding: 12px 8px 16px 0; text-decoration: none; }
+.shop b { font: 700 24px/1.2 var(--display); }
+.shop span { margin-top: 4px; max-width: 40ch; color: var(--road-ink); }
+.shop i { margin-top: auto; padding-top: 8px; font: 700 17px var(--text); font-style: normal; color: var(--sign); }
+@media (hover: hover) and (pointer: fine) { .shop a:hover b { text-decoration: underline; text-underline-offset: 4px; } }
+
+.under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 16px 0 32px; }
+.psst { margin: 0; font: 500 17px var(--display); color: #CFC3D9; }
+.by-touch { display: none; }
+@media (hover: none) and (pointer: coarse) { .by-keys { display: none; } .by-touch { display: inline; } }
+.sleep { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink);
+  font: 600 17px var(--text); cursor: pointer; }
+.knob { position: relative; width: 32px; height: 16px; background: var(--road-line); }
+.knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: var(--dim); transition: transform 160ms var(--ease-out); }
+.sleep[aria-checked="true"] .knob { background: var(--dusk-3); }
+.sleep[aria-checked="true"] .knob::after { transform: translateX(16px); background: var(--sign); }
+
+/* ---- the foot: who to write to, then who he is */
+.foot { padding: 48px 0 64px; border-top: 4px solid var(--road-line); background: var(--night); }
+.foot-grid { display: grid; gap: 32px; }
+@container (min-width: 900px) { .foot-grid { grid-template-columns: 1fr 1fr; gap: 64px; } }
+.foot h2 { display: flex; align-items: flex-end; gap: 8px; margin: 0; font: 700 32px/1 var(--display); }
+/* the same sleeping cat as the street's, at the street's pixel (the frame's empty left third tucked under the heading's gap) */
+.nap { display: inline-block; width: calc(50px * var(--s)); height: calc(18px * var(--s)); margin: 0 0 calc(-2px * var(--s)) calc(-12px * var(--s));
+  background: var(--coat) no-repeat 0 calc(-126px * var(--s)) / calc(650px * var(--s)) calc(198px * var(--s)); image-rendering: pixelated; }
+.email { margin: 12px 0 0; font-size: clamp(21px, 5.4vw, 32px); font-weight: 600; line-height: 1.3; }
+.email a { display: inline-block; padding: 4px 0; text-underline-offset: 6px; overflow-wrap: anywhere; }
+.elsewhere { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 8px 0 0; padding: 0; list-style: none; }
+.elsewhere a { display: block; padding: 12px 0; font-weight: 600; text-underline-offset: 4px; }
+.about p { margin: 0 0 12px; max-width: 60ch; color: var(--road-ink); }
+.about .weather { margin-top: 24px; font-family: var(--display); color: var(--dim); }
+
+/* phones: one shop at a time, so no shared CTA baseline; hero links on one line */
+@container (max-width: 599px) { .acts { column-gap: 16px; } .shop i { margin-top: 0; } }
+
 @media (forced-colors: active) {
-  body { background-image: none; }
-  .ledge { display: none; }
-  .toc-row[data-on="true"]::after { background: Highlight; }
-  .fig rect { stroke: CanvasText; }
-  .fig .wire { stroke: CanvasText; }
+  .street-row { background: Canvas; box-shadow: none; }
+  .cat, .nap, .moon span { forced-color-adjust: none; }
+  .btn { border: 2px solid ButtonText; }
+  .moon, .call, .die { border: 2px solid ButtonText; }
+  .sleep { padding: 0 12px; border: 2px solid ButtonText; }
+  .knob, .knob::after { border: 1px solid ButtonText; }
 }
 @media print {
-  .no-print { display: none !important; }
-  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .8em; }
+  .strip .street-row, .moon, .under, .skip, .stars { display: none; }
+  body, .sky, .road, .foot { background: #fff; color: #000; box-shadow: none; }
 }
