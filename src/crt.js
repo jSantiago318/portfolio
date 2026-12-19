@@ -46,20 +46,21 @@ export function makeScreen(renderer, cols, rows, tall = 1) {
       }`,
     toneMapped: false,
   });
-  const font = (big, k = 1) => `${big ? CH * 2.1 : CH * 1.08 * k}px VT323, monospace`;
+  const font = (big, k = big ? 2 : 1) => `${CH * (big ? 1.05 : 1.08) * k}px VT323, monospace`;
 
   const button = (b, x, y) => { me.lines.push({ text: ` ${b.label} `, x, y, link: me.links.length }); me.links.push({ ...b, x, y, w: b.label.length + 2, h: 1 }); };
   const lay = (blocks, room, from) => {
     me.lines = []; me.links = []; let y = from; const M = 1, n = cols - M * 2, thin = cols < 40;
-    const put = (text, o = {}) => { me.lines.push({ text, x: M, y, level: 0.86, ...o }); y += o.big ? 2 : 1; };
+    const put = (text, o = {}) => { me.lines.push({ text, x: M, y, level: 0.86, ...o }); y += o.big ? o.k || 2 : 1; };
     for (const b of blocks) {
-      if (b.big) for (const l of wrap(b.big, Math.floor(n / 2))) put(l, { big: true, level: 1 });
-      if (b.p) { if (!b.tight) y += room; for (const l of wrap(b.p, n)) put(l, { level: b.dim ? 0.62 : 0.86 }); }
+      if (b.big && b.one) put(b.big, { big: true, level: 1, k: Math.min(2, n / b.big.length) }); // on one line, as big as fits
+      else if (b.big) for (const l of wrap(b.big, Math.floor(n / 2))) put(l, { big: true, level: 1 });
+      if (b.p) { if (!b.tight) y += room; for (const l of wrap(b.p, n / (b.k || 1))) put(l, { level: b.level ?? (b.dim ? 0.62 : 0.86), k: b.k }); }
       if (b.rows) { y += room; const w = Math.max(...b.rows.map((r) => r[0].length)) + 2; for (const [k, s] of b.rows) { const own = thin ? k.length + 1 : w; me.lines.push({ text: k, x: M, y, level: 0.62 }); hang(s, n - own, thin ? n - 2 : n - w).forEach((l, i) => { me.lines.push({ text: l, x: M + (i && thin ? 2 : own), y, level: 0.9 }); y++; }); } }
       if (b.go?.length) { y += 1; let x = M; const gap = b.go.reduce((a, l) => a + l.label.length + 4, -2) > n ? 1 : 2; for (const l of b.go) { if (x > M && x + l.label.length + 2 > cols - M) { x = M; y += 2; } button(l, x, y); x += l.label.length + 2 + gap; } y += 1; }
       if (b.call) { // the one big button, with a pair of dice on it. On a narrow screen the dice stand in for the small words.
-        y += thin ? 0.5 : 0.7; const l = b.call, h = thin ? 2.2 : 2.3, i = me.links.length, end = M + 1 + l.label.length * 2, w = thin ? n : end + l.what.length + 11 - M;
-        me.links.push({ ...l, x: M, y, w, h, bar: true, call: true }); me.lines.push({ text: l.label, x: M + 1, y: y + (h - 2) / 2, big: true, level: 1, bar: i }, ...(thin ? [] : [{ text: l.what, x: end + 1, y: y + (h - 1) / 2, level: 1, bar: i }])); y += h + (thin ? 0.25 : 0.5);
+        const [over, h, below] = thin ? [0.4, 2.1, 0.2] : tall > 1.3 ? [0.4, 2.1, 0.3] : [0.7, 2.3, 0.5], l = b.call; y += over; const i = me.links.length, end = M + 1 + l.label.length * 2, w = thin ? n : end + l.what.length + 11 - M;
+        me.links.push({ ...l, x: M, y, w, h, bar: true, call: true }); me.lines.push({ text: l.label, x: M + 1, y: y + (h - 2) / 2, big: true, level: 1, bar: i }, ...(thin ? [] : [{ text: l.what, x: end + 1, y: y + (h - 1) / 2, level: 1, bar: i }])); y += h + below;
       }
       if (b.list) { if (!blocks.some((o) => o.call)) y += 1; const w = Math.max(...b.list.map((l) => l.label.length)) + 3, k = thin ? 1 : Math.min(1.15, (n - 1) / (w + Math.max(...b.list.map((l) => l.what.length)))); for (const l of b.list) { const i = me.links.length, h = thin ? 2 : tall, at = y + (thin ? 0 : (h - 1) / 2); me.links.push({ ...l, x: M, y, w: n, h, bar: true }); me.lines.push({ text: l.label, x: M + 1, y: at, level: 1, bar: i, k }, { text: l.what, x: M + 1 + (thin ? 0 : w * k), y: thin ? y + 1 : at, level: thin ? 0.7 : 0.84, bar: i, k }); y += h; } }
     }
@@ -69,7 +70,7 @@ export function makeScreen(renderer, cols, rows, tall = 1) {
     lines: [], shown: 0, total: 0, links: [], hot: -1, extra: null, faces: [5, 3], roll: 0, // faces: what the two dice on the big button show
     /** Lays blocks out on the grid, and buttons along the bottom. Gives up the empty lines first if it doesn't fit. */
     set(blocks, foot = []) {
-      for (const [room, from] of [[1, 1], [1, 0], [0, 1], [0, 0]]) if (lay(blocks, room, from) <= rows - (foot.length ? 2 : 0)) break;
+      for (const [room, from] of [[1, 1], [1, 0.4], [1, 0], [0, 1], [0, 0]]) if (lay(blocks, room, from) <= rows - (foot.length ? 2 : 0)) break;
       if (foot[1] && foot[0].label.length + foot[1].label.length + 6 > cols) foot[1].label = foot[1].short;
       foot.forEach((b, i) => button(b, i ? cols - 3 - b.label.length : 1, rows - 1));
       me.total = me.lines.reduce((n, l) => n + l.text.length, 0); me.shown = 0; me.hot = -1; me.dirty = true;
@@ -86,7 +87,7 @@ export function makeScreen(renderer, cols, rows, tall = 1) {
       for (const l of me.lines) {
         if (left <= 0) break;
         const s = l.text.slice(0, Math.ceil(left)); left -= l.text.length;
-        const k = l.big ? 2 : l.k || 1, x = PAD + l.x * CW, y = PAD + (l.y - (l.big ? 0 : (k - 1) / 2)) * CH; g.font = font(l.big, k);
+        const k = l.k || (l.big ? 2 : 1), x = PAD + l.x * CW, y = PAD + (l.y - (l.big ? 0 : (k - 1) / 2)) * CH; g.font = font(l.big, k);
         if (l.link !== undefined) { g.fillStyle = me.hot === l.link ? '#f0f' : '#8c00ff'; g.fillRect(x, y + 4, s.length * CW, CH - 7); }
         g.fillStyle = dark(l) ? '#00f' : `rgb(${Math.round(l.level * 255)},0,0)`;
         for (let i = 0; i < s.length; i++) if (s[i] !== ' ') { g.save(); g.translate(x + (i + 0.5) * CW * k, y + CH * k * 0.79); g.scale(1.16, 1); g.textAlign = 'center'; g.fillText(s[i], 0, 0); g.restore(); }

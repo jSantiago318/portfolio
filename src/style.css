@@ -24,7 +24,7 @@ nav { margin-left: auto; padding: 5px; display: flex; gap: 2px; border-radius: 1
 nav a, nav button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--card); font: 400 17px/1 var(--ui); text-decoration: none; cursor: pointer; }
 nav a:hover, nav button:hover { background: #64392f; }
 nav svg { fill: currentColor; } nav svg path + path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .mute .on, #sound:not(.mute) .off { display: none; }
-#sound { gap: 7px; }
+#sound { gap: 7px; } #lang b { display: none; font-weight: 400; } /* on a phone the language is two letters, so LinkedIn fits */
 nav .cv { font-weight: 800; color: var(--ink); background: var(--mango); } nav .cv:hover { background: #ffbd52; }
 #hint { position: fixed; left: calc(50vw - 180px); bottom: 20px; transform: translateX(-50%); padding: 10px 20px 12px; border-radius: 8px; background: var(--card); white-space: nowrap; transition: opacity .6s; pointer-events: none; }
 .rolling #hint, body:not(.keycaps) #hint { opacity: 0; }
@@ -107,8 +107,9 @@ dialog form { display: flex; flex-wrap: wrap; gap: 10px; }
 }
 :focus-visible { outline: 3px solid var(--mango); outline-offset: 4px; border-radius: 4px; }
 
+@media (max-width: 1500px) { #sound span { position: absolute; clip-path: inset(50%); } } /* a longer bar would cover the cat */
 @media (max-width: 760px) {
-  header { flex-direction: column-reverse; align-items: stretch; gap: 8px; padding: 10px; } nav { margin: 0; justify-content: space-between; gap: 0; } nav a, nav button { padding: 0 9px; font-size: 16px; } #sound span { position: absolute; clip-path: inset(50%); } #who { align-self: flex-start; display: none; max-width: calc(100% - 64px); padding: 6px 14px 7px; } h1 { font-size: 19px; } #who p { font-size: 15px; text-wrap: balance; }
+  header { flex-direction: column-reverse; align-items: stretch; gap: 8px; padding: 10px; } nav { margin: 0; justify-content: space-between; gap: 0; } nav a, nav button { padding: 0 8px; font-size: 16px; } #lang b { display: block; } #lang span { position: absolute; clip-path: inset(50%); } #who { align-self: flex-start; display: none; max-width: calc(100% - 64px); padding: 6px 14px 7px; } h1 { font-size: 19px; } #who p { font-size: 15px; text-wrap: balance; }
   .exit { position: fixed; left: 10px; top: 74px; min-height: 46px; } .tall #eject { top: 166px; }
   #hint { bottom: 20px; display: grid; justify-items: center; width: max-content; max-width: calc(100vw - 20px); white-space: normal; text-align: center; line-height: 1.9; }
   #card { left: 10px; right: 10px; bottom: 10px; width: auto; } #card h2 { padding: 16px 18px 10px; font-size: 24px; } #card .words { padding: 10px 18px; max-height: 34vh; }
@@ -117,7 +118,9 @@ dialog form { display: flex; flex-wrap: wrap; gap: 10px; }
   #typing { margin-top: 10px; padding: 16px 18px; } #typing h2 { font-size: 24px; } #typing dl { gap: 4px 20px; margin: 8px 0 10px; } #typing dd { font-size: 28px; } #typing dt { font-size: 15px; } #typing .copy { padding: 8px 12px; font-size: 20px; line-height: 1.4; } #typing .say { margin: 8px 0; }
 }
 @media (max-height: 480px) { #hint { left: 16px; top: 72px; bottom: auto; transform: none; padding: 9px 14px 11px; font-size: 16px; } }
+@media (max-width: 440px) { nav a, nav button { padding: 0 6px; font-size: 15px; } }
 @media (max-width: 380px) { nav a, nav button { padding: 0 5px; font-size: 14px; } }
+@media (max-width: 350px) { nav .in { display: none; } } /* it is also on the PC, under Say hello */
 @media (prefers-reduced-motion: reduce) { #card { animation: none; } #who, #toast, #hint { transition: none; } }
 
 /* The table: a quieter set of colours, and nothing that shouts. */

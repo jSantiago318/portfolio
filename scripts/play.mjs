@@ -34,7 +34,7 @@ const still = async (p) => { await rest(p); await until(p, () => __t.pc.crt.show
 /** The names of the real buttons that don't lie on the line drawn for them, near its top, middle and bottom. */
 const over = (p) => p.evaluate(() => { const bad = []; document.querySelectorAll('#screen .over > *').forEach((e, i) => { const l = __t.pc.links[i]; for (const k of [0.15, 0.5, 0.85]) { const v = __t.pc.corners({ x: l.x + l.w / 2, y: l.y + l.h * k, w: 0, h: 0 })[0].project(__t.cam); if (document.elementFromPoint(((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight) !== e) { bad.push(l.label); break; } } }); return bad; });
 const line = (p, text) => p.locator('#screen .over > *', { hasText: text });
-const FIRST = 'Click me: Roll the dice', MENU = [['work', 'Work', 'Oxford Tutors'], ['projects', 'Projects', 'Typing Kitties, El Rebajón'], ['research', 'Research', 'Bus app for Mayagüez'], ['skills', 'Skills', 'TypeScript, React, Node.js'], ['education', 'Education', 'Holberton, UPR Mayagüez'], ['hobbies', 'Hobbies', 'Keycaps and keyboards'], ['contact', 'Say hello', 'Open to work']];
+const FIRST = 'Click me: Roll the dice', MENU = [['work', 'Work', 'Developer at Oxford Tutors'], ['projects', 'Projects', 'Typing Kitties, El Rebajón'], ['research', 'Research', 'Bus app for Mayagüez'], ['skills', 'Skills', 'Next.js, PostgreSQL, Python'], ['education', 'Education', 'Holberton, UPR Mayagüez'], ['hobbies', 'Hobbies', 'Keycaps and keyboards'], ['contact', 'Say hello', 'Email, LinkedIn, GitHub']];
 const STOPS = [['projects', 'Personal projects'], ['research', 'Research'], ['education', 'Education'], ['work', 'Where I work now'], ['skills', 'What I work with'], ['contact', 'Say hello'], ['hobbies', 'Hobbies']];
 
 /** Picks from the dice tray, opening it first if it is folded away. */
@@ -173,7 +173,8 @@ async function front() {
   p.on('response', async (r) => { if (/\.(js|bin|png|woff2)$/.test(r.url())) asks.push([r.url().split('/').pop(), (await r.body().catch(() => '')).length]); });
   await p.goto(SITE + '?test'); await p.waitForSelector('body[data-ready]', { timeout: 40000 }); await still(p);
   ok('the island isn’t loaded until somebody wants it', !asks.some(([n]) => /^(keycaps|sea|intro)/.test(n)), `${asks.length} files, ${(asks.reduce((a, [, n]) => a + n, 0) / 1e6).toFixed(1)} MB unpacked`);
-  ok('the menu starts with “Click me”, and then has the seven lines, in order', ...(await p.evaluate(([first, m]) => { const got = [...document.querySelectorAll('#screen .over > *')].map((e) => e.textContent); return [got.join('|') === [first, ...m.map(([, a, b]) => `${a}: ${b}`)].join('|') && __t.pc.hot === 0 && __t.pc.crt.lines.some((l) => l.text === 'Hi, I’m Joshua.') && __t.pc.crt.lines.some((l) => l.text === 'I build web software in Puerto Rico.'), got.join(' | ')]; }, [FIRST, MENU])));
+  ok('the menu starts with “Click me”, and then has the seven lines, in order', ...(await p.evaluate(([first, m]) => { const got = [...document.querySelectorAll('#screen .over > *')].map((e) => e.textContent); return [got.join('|') === [first, ...m.map(([, a, b]) => `${a}: ${b}`)].join('|') && __t.pc.hot === 0 && __t.pc.crt.lines.some((l) => l.text === 'Hi, I’m Joshua.') && __t.pc.crt.lines.some((l) => l.text === 'Full-stack developer: TypeScript, React, Node.js') && __t.pc.crt.lines.some((l) => l.text === 'Puerto Rico. English and Spanish. Open to work now.'), got.join(' | ')]; }, [FIRST, MENU])));
+  ok('the top bar has the résumé, email and LinkedIn, one click away', await p.evaluate(() => ['/resume.pdf', 'mailto:', 'https://www.linkedin.com/in/josantiagoiba'].every((h) => [...document.querySelectorAll('nav a')].some((a) => a.getAttribute('href').startsWith(h) && a.offsetWidth > 40))));
   ok('the first view has no dice, no map and nothing from the island', await p.evaluate(() => ['#dice', '#map', '#hint', '#how', '#you', '#eject', '#leave', '#card'].every((s) => { const e = document.querySelector(s), c = getComputedStyle(e); return c.display === 'none' || c.opacity === '0'; }) && !__t.keys));
   { const bad = await over(p); ok('every real button lies on the line it belongs to', !bad.length, bad.join(', ')); }
   ok('“Click me” is a button of its own: bigger than the lines, with dice that change', ...(await (async () => { const [call, row] = await p.evaluate(() => [...document.querySelectorAll('#screen .over > *')].slice(0, 2).map((e) => e.getBoundingClientRect().height)), was = await p.evaluate(() => __t.pc.crt.faces.join()); return [call > row * 1.6 && (await until(p, (was) => __t.pc.crt.faces.join() !== was, was)) && (await p.evaluate(() => __t.pc.crt.free <= __t.pc.crt.rows)), `${call.toFixed(0)} px against ${row.toFixed(0)}`]; })()));
@@ -244,6 +245,20 @@ async function variants() {
     (async () => { const s = await open({ reducedMotion: 'reduce' }, { at: 'pc' }); await s.locator('#disk').click(); ok('motion turned off: no falling dice, straight to the table', (await until(s, () => __t.view() === 'keycaps', null, 15000)) && (await s.evaluate(() => !window.__intro && !document.querySelector('#intro')))); await s.evaluate(() => { __t.put(-2, 6); for (let i = 0; i < 70; i++) __t.step(); }); ok('motion turned off: paint appears at once', await s.evaluate(() => __t.keys.some((k) => k.under && !k.stop && k.wet === 1))); await s.context().close(); })(),
   ]);
 }
+/** The first screen on every common phone, in both languages: nothing cut off, and the same facts as on a computer. */
+async function phones() {
+  const bad = [], n = await open({ viewport: { width: 430, height: 900 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, { at: 'pc' });
+  for (const l of ['en', 'es']) {
+    if (l === 'es') await n.click('#lang');
+    for (const [width, height] of [[430, 900], [390, 844], [375, 667], [360, 740]]) {
+      await n.setViewportSize({ width, height }); await until(n, (w) => innerWidth === w, width); await still(n);
+      const wrong = await n.evaluate((l) => { const c = __t.pc.crt, bar = [...document.querySelectorAll('nav > *')], all = c.lines.map((x) => x.text).join(' '); return [c.free <= c.rows || 'too tall', c.lines.every((x) => x.x + x.text.length * (x.k || (x.big ? 2 : 1)) <= c.cols) || 'too wide', c.lines[0].y >= 0.4 || 'under the paw', (l === 'en' ? /Full-stack developer.*Puerto Rico.*English and Spanish.*Open to work now.*Developer at Oxford Tutors/ : /Desarrollo full-stack.*Puerto Rico.*Español e inglés.*Disponible ahora.*Desarrollo en Oxford Tutors/).test(all) || 'a fact is missing', bar.every((e) => { const r = e.getBoundingClientRect(); return r.width >= 24 && r.left >= 0 && r.right <= innerWidth - 10 && e.scrollWidth <= r.width + 1; }) || 'the top bar is cut off', document.querySelector('nav .in').offsetWidth > 40 || 'no LinkedIn'].filter((x) => x !== true); }, l);
+      if (wrong.length) bad.push(`${width} ${l}: ${wrong.join(', ')}`);
+    }
+  }
+  await n.context().close();
+  ok('first screen on four phone sizes, in both languages: everything fits', !bad.length, bad.join('; '));
+}
 async function plain() {
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false }), p = await c.newPage(); await p.goto(SITE);
   const text = await p.locator('#list').innerText();
@@ -266,7 +281,7 @@ try {
   const opening = async (name) => ok(`the dice fall and clear away by themselves, onto the ${name}`, ...(await p.waitForFunction(() => window.__intro && !document.querySelector('#intro:not([hidden])') && { ...__intro }, null, { timeout: 30000 }).then((h) => h.jsonValue()).then((i) => [i.seconds < 5, `${i.seconds} s, ${i.frames} frames, pauses ${JSON.stringify(i.slow)}`], () => [false])));
   await until(p, () => document.body.dataset.table, null, 15000); await line(p, 'Click me:').click(); await opening('table'); await seated(p); await shot(p, '1-table'); await roll('table'); await until(p, () => !__t.table.landing()); await rest(p);
   const q = await open({}, { at: 'pc' }); await p.keyboard.press('Escape'); await until(p, () => __t.view() === 'pc' && !__t.busy()); await still(p); await p.evaluate(() => { delete window.__intro; }); await p.locator('#disk').click(); await opening('island'); await until(p, () => !__t.landing()); await rest(p); await shot(p, '1-island'); await roll('island'); await until(p, () => !__t.landing()); await rest(p); await still(q); await sit(q);
-  for (const x of await Promise.allSettled([island(p), desk(q), front(), phone(), variants(), flat(), plain(), typing()])) if (x.status === 'rejected') ok('test stopped', false, String(x.reason).slice(0, 900));
+  for (const x of await Promise.allSettled([island(p), desk(q), front(), phone(), phones(), variants(), flat(), plain(), typing()])) if (x.status === 'rejected') ok('test stopped', false, String(x.reason).slice(0, 900));
   await desks();
 } catch (e) { ok('test stopped', false, String(e).slice(0, 400)); }
 ok('no errors in the console', !errs.size, [...errs].join('\n'));

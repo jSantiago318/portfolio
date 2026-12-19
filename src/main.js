@@ -15,7 +15,7 @@ let view = 'pc', game = null, busy = false; // view: 'pc', 'table' or 'keycaps'.
 let els = [], loose = true;
 function lay() {
   const p = places.find((q) => q.id === pc.page), had = over.contains(document.activeElement), open = view === 'pc' && !busy;
-  said.innerHTML = !open ? '' : p ? `<h2>${of(p, 'sign')}</h2>` + body({ es: {}, when: of(p, 'when'), text: of(p, 'screen') ?? of(p, 'text'), rows: of(p, 'rows') }) : pc.page === 'home' ? `<h2>${t('hello')}</h2><p>${t('lead')}</p>` : '';
+  said.innerHTML = !open ? '' : p ? `<h2>${of(p, 'sign')}</h2>` + body({ es: {}, when: of(p, 'when'), text: of(p, 'screen') ?? of(p, 'text'), rows: of(p, 'rows') }) : pc.page === 'home' ? `<h2>${t('hello')}</h2><p>${t('lead')}</p><p>${t('facts')}</p>` : '';
   els = !open ? [] : pc.links.map((l, i) => {
     const e = document.createElement(l.href ? 'a' : 'button'); e.textContent = l.what ? `${l.label}: ${l.what}` : l.label;
     if (l.href) { e.href = l.href; if (!l.href.startsWith('mailto:')) { e.target = '_blank'; e.rel = 'noopener'; } } else e.type = 'button';

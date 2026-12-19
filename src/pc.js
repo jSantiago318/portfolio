@@ -13,7 +13,7 @@ let crt, box, board, tall, side, short, ink = 0, page = 'home', news = ['', ''],
 
 function build() {
   if (box) { desk.remove(box.o); crt.dispose(); box.o.traverse((m) => m.geometry?.dispose()); }
-  crt = makeScreen(renderer, ...(tall ? [30, 23] : [48, 17]), small ? 1.5 : 1.17); crt.glass.uniforms.ink.value.setRGB(...PHOSPHOR[ink]);
+  crt = makeScreen(renderer, ...(tall ? [30, 23] : [48, 17]), small ? 1.45 : 1.17); crt.glass.uniforms.ink.value.setRGB(...PHOSPHOR[ink]);
   box = terminal(...(tall ? [11.4, 15.6] : [14.8, 10.5]), crt); board = keyboard(box.deck); desk.add(box.o); box.face.add(glow); glow.position.set(0, 3, 5); box.knob.rotation.z = -ink * 0.9;
 }
 function place() {
@@ -44,7 +44,7 @@ export const ORDER = ['work', 'projects', 'research', 'skills', 'education', 'ho
 const find = (id) => places.find((p) => p.id === id), tab = (id) => ({ label: of(find(id), 'sign'), what: of(find(id), 'what'), to: id });
 function write() {
   const p = find(page), W = crt.W; crt.extra = null;
-  if (page === 'home') { crt.set([{ big: t('hello') }, { p: t('lead'), tight: true }, { call: { label: t('start'), what: t('dice'), act: 'table' } }, { list: ORDER.map(tab) }, ...(tall || small ? [] : [{ p: t('move'), dim: true }])]); crt.hot = 0; }
+  if (page === 'home') { crt.set([{ big: t('hello'), one: true }, { p: t('lead'), tight: true, k: tall ? 1 : 0.935, level: 1 }, { p: t('facts'), tight: true, k: tall ? 1 : 0.9, level: 0.95 }, { call: { label: t('start'), what: t('dice'), act: 'table' } }, { list: ORDER.map(tab) }]); crt.hot = 0; }
   else if (p) {
     const next = ORDER[ORDER.indexOf(page) + 1], when = of(p, 'brief') ?? of(p, 'when'), text = of(p, 'screen') ?? of(p, 'text'), rows = of(p, 'rows'), links = (of(p, 'links') || []).map(([label, href]) => ({ label, href }));
     if (page === 'hobbies') { links.push({ label: t('test'), act: 'typing' }); if (short) links.push({ label: t('open'), act: 'disk' }); }
