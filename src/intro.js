@@ -1,9 +1,9 @@
-// The opening. Dice fall, squash against the bottom of the window and their number pops out. The last one is yours:
-// it is bigger, it makes the others jump, and its paint splashes a hole through to the desk.
-// Until the desk has loaded, the small dice keep re-rolling. Runs in a worker, so loading can't make it stutter.
+// The opening. Dice fall in front of the PC, squash against the bottom of the window and their number pops out. The last
+// one is yours: it is bigger, it makes the others jump, and its paint covers everything, then opens onto the table.
+// Runs in a worker, so nothing else can make it stutter.
 import { add, cross, dot, mul, shape } from './solids.js';
 
-const MAT = '#17605d', INK = '#22302e', CREAM = '#fbf6e9', FALL = 0.45, TAU = Math.PI * 2;
+const INK = '#3a1f1c', CREAM = '#fff3dc', FALL = 0.45, TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v) => Math.min(1, Math.max(0, v));
 const rot = (axis, a) => { const [x, y, z] = axis, c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [[t * x * x + c, t * x * y - s * z, t * x * z + s * y], [t * x * y + s * z, t * y * y + c, t * y * z - s * x], [t * x * z - s * y, t * y * z + s * x, t * z * z + c]]; };
 const turn = (m, v) => [dot(m[0], v), dot(m[1], v), dot(m[2], v)];
@@ -11,11 +11,11 @@ const tint = (hex, k) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[
 /** Jumps out, overshoots, settles at 1. */
 const pop = (t) => (t <= 0 ? 0 : 1 - Math.exp(-7.5 * t) * Math.cos(17 * t));
 
-/** first: { w, h, dpr, you: [sides, colour], others: colours }. tell('open') when the hole opens, tell('done', stats) at the end. Returns hear({ size, ready, skip }). */
+/** first: { w, h, dpr, you: [sides, colour], others: colours }. tell('hit', n) when a die lands, tell('cover') when paint hides everything, tell('done', stats) at the end. Returns hear({ size, ready, skip }). */
 export function run(canvas, first, tell) {
   const g = canvas.getContext('2d');
-  if (!g) { tell('open'); tell('done'); return () => {}; }
-  let W, H, ready = false, skip = false, now = 0, last = 0, hole = 0, big = null, frames = 0; const slow = [];
+  if (!g) { tell('cover'); tell('done'); return () => {}; }
+  let W, H, ready = false, skip = false, now = 0, last = 0, hole = 0, covered = false, big = null, frames = 0; const slow = [];
   const size = ({ w, h, dpr }) => { W = w; H = h; canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); };
   size(first);
 
@@ -56,7 +56,7 @@ export function run(canvas, first, tell) {
 
   function plan() {
     if (hole || big) return;
-    if (ready && skip) { hole = now; tell('open'); return; }
+    if (ready && skip) { hole = now; return; }
     const rest = dice.every((d) => now > d.hit + 0.2);
     if (ready && rest) {
       big = fall(now, you[0], you[1], 0.5, true);
@@ -106,7 +106,7 @@ export function run(canvas, first, tell) {
         g.save();
         g.transform(r[0], -r[1], -u[0], u[1], c[0] * q.px, -c[1] * q.px);
         const px = mark.s * 1.4 * q.px;
-        g.fillStyle = d.pip; g.font = `${px}px "Carter One", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark.k, 0, px * 0.07);
+        g.fillStyle = d.pip; g.font = `800 ${px}px "National Park", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark.k, 0, px * 0.07);
         if (mark.k === 6 || mark.k === 9) g.fillRect(-px * 0.27, px * 0.46, px * 0.54, px * 0.08);
         g.restore();
       }
@@ -134,7 +134,7 @@ export function run(canvas, first, tell) {
     const from = H - q.low, to = d.boss ? H * 0.36 : H - q.R * 2.55 - q.up * 0.35;
     g.save();
     g.translate(d.x * W, from + (to - from) * rise); g.rotate(0.3 * Math.exp(-6 * s) * Math.sin(19 * s) * d.way); g.scale(k, k);
-    g.font = `${px}px "Carter One", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = `800 ${px}px "National Park", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     g.lineWidth = px * 0.2; g.strokeStyle = INK; g.strokeText(d.k, 0, px * 0.05);
     g.fillStyle = CREAM; g.fillText(d.k, 0, px * 0.05);
     g.restore();
@@ -143,12 +143,9 @@ export function run(canvas, first, tell) {
 
   function paint() {
     g.globalCompositeOperation = 'source-over';
-    g.fillStyle = MAT; g.fillRect(0, 0, W, H);
+    g.clearRect(0, 0, W, H);
     g.save();
     if (big && now > big.hit) { const s = now - big.hit, k = Math.exp(-9 * s) * Math.min(14, H * 0.018); g.translate(0, Math.sin(s * 46) * k); }
-    const cell = Math.max(38, W / 28);
-    for (let i = 1; i < W / cell; i++) { g.fillStyle = i % 5 ? '#8fd0c21c' : '#a9e0d24a'; g.fillRect(i * cell, 0, i % 5 ? 1 : 2, H); }
-    for (let i = 1; i < H / cell; i++) { g.fillStyle = i % 5 ? '#8fd0c21c' : '#a9e0d24a'; g.fillRect(0, i * cell, W, i % 5 ? 1 : 2); }
     const seen = dice.map((d) => [d, place(d)]).filter(([, q]) => q);
     for (const [d, q] of seen) splash(d, q.R);
     for (const [d, q] of seen) draw(d, q);
@@ -157,7 +154,7 @@ export function run(canvas, first, tell) {
     if (!hole) return;
     const far = Math.hypot(W, H) * 0.62, s = now - hole;
     g.fillStyle = you[1][1]; blob(far * Math.min(1.3, 5 * s * s + 0.6 * s));
-    const u = Math.max(0, s - 0.13);
+    const u = Math.max(0, s - 0.5); if (!u) return;
     g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; blob(far * (4.6 * u * u + 0.3 * u));
   }
   const next = globalThis.requestAnimationFrame ? (f) => requestAnimationFrame(f) : (f) => setTimeout(() => f(performance.now()), 16);
@@ -166,9 +163,11 @@ export function run(canvas, first, tell) {
     last = ms; now += Math.min(0.05, dt); frames++;
     if (frames > 3 && dt > 0.045) slow.push([+now.toFixed(2), Math.round(dt * 1000)]);
     plan();
-    if (big && !hole && (now > big.hit + 0.8 || skip)) { hole = now; tell('open'); }
+    dice.forEach((d, i) => { if (!d.told && now >= d.hit) { d.told = true; tell('hit', i); } });
+    if (big && !hole && (now > big.hit + 0.85 || skip)) hole = now;
+    if (hole && !covered && now > hole + 0.41) { covered = true; tell('cover'); }
     paint();
-    if (hole && now > hole + 0.64) return tell('done', { frames, slow, seconds: +now.toFixed(2) });
+    if (hole && now > hole + 1.02) return tell('done', { frames, slow, seconds: +now.toFixed(2) });
     next(frame);
   }
   next(frame);

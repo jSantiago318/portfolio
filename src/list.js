@@ -1,4 +1,4 @@
-// The short version: everything on the desk as plain text. The page and the build both use it.
+// The short version: everything on the island as plain text. The page and the build both use it.
 import { body, of } from './lang.js';
 import { places } from './places.js';
 

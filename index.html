@@ -3,33 +3,36 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Joshua Santiago Ibarra, software developer in Puerto Rico</title>
-<meta name="description" content="Full-stack developer in Puerto Rico, open to work: TypeScript, React, Node.js and PostgreSQL, in English and Spanish. Roll a die around my painting desk, or read the short version.">
+<meta name="description" content="Full-stack developer in Puerto Rico, open to work: TypeScript, React, Node.js and PostgreSQL, in English and Spanish. Roll a die over a Puerto Rico made of keycaps, or read the short version.">
 <meta name="author" content="Joshua Santiago Ibarra">
-<meta name="theme-color" content="#17605d">
+<meta name="theme-color" content="#d98a80">
 <link rel="canonical" href="https://josanti.vercel.app/">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://josanti.vercel.app/">
 <meta property="og:title" content="Joshua Santiago Ibarra, software developer">
-<meta property="og:description" content="You’re the die. Roll around my painting desk and bump into my work.">
+<meta property="og:description" content="You’re the die. Roll over a Puerto Rico made of keycaps and find my work.">
 <meta property="og:image" content="https://josanti.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A painter’s desk from above: the name Joshua Santiago Ibarra on a green cutting mat, underlined in red paint by a twenty-sided die.">
+<meta property="og:image:alt" content="Puerto Rico made of keycaps on a blue desk mat, with a twenty-sided die and the name Joshua Santiago Ibarra.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/src/style.css">
-<noscript><style>canvas, #hint, #load, #open-list, #lang, dialog form { display: none !important; } #who { opacity: 1; } #list { display: block; position: fixed; inset: 0; overflow-y: auto; }</style></noscript>
+<noscript><style>canvas, #hint, #load, #start, #open-list, #lang, #sound, dialog form { display: none !important; } #who { opacity: 1; } #list { display: block; position: fixed; inset: 0; overflow-y: auto; }</style></noscript>
 </head>
 <body>
-<canvas id="c" aria-label="A desk for painting keycaps, seen from above. You roll a die around it. Everything on it is also in the short version."></canvas>
-<canvas id="intro" aria-hidden="true"></canvas>
+<canvas id="c" aria-label="An old PC on a table, and Puerto Rico made of keycaps. You roll a die over the keys. Everything here is also in the short version."></canvas>
+<button type="button" id="start" data-t="start"></button>
+<canvas id="intro" aria-hidden="true" hidden></canvas>
 <header>
   <div id="who"><h1>Joshua Santiago Ibarra</h1><p data-t="role"></p></div>
-  <nav><button type="button" id="open-list" data-t="list"></button><a href="/resume.pdf" data-t="cv"></a><a href="mailto:joshuasantiago111@gmail.com" data-t="email"></a><button type="button" id="lang" data-t="other"></button></nav>
+  <nav><a href="/resume.pdf" target="_blank" rel="noopener" class="cv" data-t="cv"></a><button type="button" id="open-list" data-t="list"></button><a href="mailto:joshuasantiago111@gmail.com" data-t="email"></a><button type="button" id="lang" data-t="other"></button><button type="button" id="sound"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12"/><path class="off" d="M16.5 9.5l5 5m0-5l-5 5"/></svg><span></span></button></nav>
 </header>
-<p id="load">Setting up the desk…</p>
-<p id="hint"><span class="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> <span data-t="roll"></span> <kbd data-t="space"></kbd> <span data-t="toss"></span> <kbd>R</kbd> <span data-t="again"></span></span><span class="touch" data-t="touch"></span></p>
+<canvas id="map" role="img" aria-label="Puerto Rico"></canvas>
+<p id="you" aria-hidden="true" data-t="you"></p>
+<p id="load">…</p>
+<p id="hint"><span class="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> <span data-t="roll"></span> <kbd data-t="space"></kbd> <span data-t="toss"></span> <kbd>R</kbd> <span data-t="again"></span>. <span data-t="point"></span></span><span class="touch" data-t="touch"></span></p>
 <section id="card" aria-live="polite" hidden><h2></h2><div class="words"></div></section>
 <div id="dice" hidden><button type="button" id="dice-open" aria-expanded="false" aria-controls="tray"><span></span><b data-t="pick"></b></button><div id="tray" role="group"><div class="shapes"></div><div class="paints"></div></div></div>
 <p id="toast" role="status"></p>

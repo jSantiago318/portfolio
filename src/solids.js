@@ -1,5 +1,5 @@
 // The dice as plain numbers: corners, flat sides and what is printed on each.
-// No 3D library here, so the opening can start before the desk has loaded. dice.js turns the same numbers into 3D.
+// No 3D library here, so the falling dice can run in a small worker of their own. dice.js turns the same numbers into 3D.
 const G = (1 + Math.sqrt(5)) / 2, PM = [-1, 1];
 export const SIDES = [4, 6, 8, 10, 12, 20];
 /** name, resin, number colour */
@@ -29,7 +29,7 @@ const CORNERS = {
   12: [...PM.flatMap((x) => pairs((y, z) => [[x, y, z]])), ...pairs((a, b) => spin(0, a / G, b * G))],
   20: pairs((a, b) => spin(0, a, b * G)),
 };
-const SIZE = { 4: 1.75, 6: 1.5, 8: 1.45, 10: 1.35, 12: 1.25, 20: 1.25 }; // centre to corner
+const SIZE = { 4: 2.15, 6: 1.85, 8: 1.8, 10: 1.7, 12: 1.6, 20: 1.6 }; // centre to corner
 
 /** The flat sides of a solid: outward direction, middle and corners in order. */
 function flats(corners) {

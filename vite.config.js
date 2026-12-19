@@ -11,5 +11,5 @@ const words = {
     .replace('<div class="reach"></div>', () => `<div class="reach">${reach()}</div>`),
 };
 
-// The 3D libraries are one big file on purpose: it loads behind the falling dice.
+// The 3D libraries are one big file on purpose: nothing can start without all of it.
 export default defineConfig({ plugins: [words], build: { chunkSizeWarningLimit: 6000 } });

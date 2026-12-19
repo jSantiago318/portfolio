@@ -1,13 +1,12 @@
-import font from '@fontsource/carter-one/files/carter-one-latin-400-normal.woff2?url';
+import font from './assets/national-park-latin-800-normal.woff2?url';
 import { run } from './intro.js';
 
-// Wait a moment for the lettering, but never hold the dice up for it.
-const face = new FontFace('Carter One', `url(${font})`);
-const lettering = Promise.race([face.load().then((f) => self.fonts.add(f)).catch(() => {}), new Promise((go) => setTimeout(go, 500))]);
-let hear, early = {};
-onmessage = async ({ data }) => {
-  if (!data.canvas) return hear ? hear(data) : Object.assign(early, data);
-  await lettering;
-  hear = run(data.canvas, data, (what, stats) => postMessage({ what, stats }));
-  hear(early);
+// The lettering loads with the page; the dice wait here until somebody clicks.
+const face = new FontFace('National Park', `url(${font})`, { weight: '800' });
+face.load().then((f) => self.fonts.add(f)).catch(() => {});
+let canvas, hear;
+onmessage = ({ data }) => {
+  if (data.canvas) canvas = data.canvas;
+  else if (data.go) { hear = run(canvas, data.go, (what, stats) => postMessage({ what, stats })); hear({ ready: true }); }
+  else hear?.(data);
 };

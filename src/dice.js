@@ -23,7 +23,7 @@ function solid(sides) {
 const inks = {}, resins = {};
 const ink = (col) => (inks[col] ||= (() => {
   const c = document.createElement('canvas'); c.width = 800; c.height = 640;
-  const g = c.getContext('2d'); g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '112px "Carter One"';
+  const g = c.getContext('2d'); g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 112px "National Park"';
   for (let k = 1; k <= 20; k++) { const x = ((k - 1) % 5) * 160 + 80, y = Math.floor((k - 1) / 5) * 160 + 80; g.fillText(k, x, y + 8); if (k === 6 || k === 9) g.fillRect(x - 30, y + 52, 60, 9); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.6 });
