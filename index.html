@@ -1,27 +1,46 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Joshua Santiago Ibarra, software developer in Puerto Rico</title>
-    <meta name="description" content="Full-stack developer in Puerto Rico. Three things you can open today: El Rebajón, Typing Kitties and real-time buses for Mayagüez. Type a word and a cat walks out." />
-    <meta name="author" content="Joshua Santiago Ibarra" />
-    <meta name="theme-color" content="#221840" />
-    <link rel="canonical" href="https://josanti.vercel.app/" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://josanti.vercel.app/" />
-    <meta property="og:title" content="Joshua Santiago Ibarra, software developer" />
-    <meta property="og:description" content="Full-stack developer in Puerto Rico. El Rebajón, Typing Kitties and real-time buses for Mayagüez, on one street." />
-    <meta property="og:image" content="https://josanti.vercel.app/og.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Joshua Santiago Ibarra on a pixel street at dusk in Puerto Rico, with three shops for his projects." />
-    <meta name="twitter:card" content="summary_large_image" />
-  </head>
-  <body>
-    <div id="root"><!--app--></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joshua Santiago Ibarra, software developer in Puerto Rico</title>
+<meta name="description" content="Full-stack developer in Puerto Rico, open to work: TypeScript, React, Node.js and PostgreSQL, in English and Spanish. Roll a die around my painting desk, or read the short version.">
+<meta name="author" content="Joshua Santiago Ibarra">
+<meta name="theme-color" content="#17605d">
+<link rel="canonical" href="https://josanti.vercel.app/">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://josanti.vercel.app/">
+<meta property="og:title" content="Joshua Santiago Ibarra, software developer">
+<meta property="og:description" content="You’re the die. Roll around my painting desk and bump into my work.">
+<meta property="og:image" content="https://josanti.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A painter’s desk from above: the name Joshua Santiago Ibarra on a green cutting mat, underlined in red paint by a twenty-sided die.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/src/style.css">
+<noscript><style>canvas, #hint, #load, #open-list, #lang, dialog form { display: none !important; } #who { opacity: 1; } #list { display: block; position: fixed; inset: 0; overflow-y: auto; }</style></noscript>
+</head>
+<body>
+<canvas id="c" aria-label="A desk for painting keycaps, seen from above. You roll a die around it. Everything on it is also in the short version."></canvas>
+<canvas id="intro" aria-hidden="true"></canvas>
+<header>
+  <div id="who"><h1>Joshua Santiago Ibarra</h1><p data-t="role"></p></div>
+  <nav><button type="button" id="open-list" data-t="list"></button><a href="/resume.pdf" data-t="cv"></a><a href="mailto:joshuasantiago111@gmail.com" data-t="email"></a><button type="button" id="lang" data-t="other"></button></nav>
+</header>
+<p id="load">Setting up the desk…</p>
+<p id="hint"><span class="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> <span data-t="roll"></span> <kbd data-t="space"></kbd> <span data-t="toss"></span> <kbd>R</kbd> <span data-t="again"></span></span><span class="touch" data-t="touch"></span></p>
+<section id="card" aria-live="polite" hidden><h2></h2><div class="words"></div></section>
+<div id="dice" hidden><button type="button" id="dice-open" aria-expanded="false" aria-controls="tray"><span></span><b data-t="pick"></b></button><div id="tray" role="group"><div class="shapes"></div><div class="paints"></div></div></div>
+<p id="toast" role="status"></p>
+<dialog id="list"><h2>Joshua Santiago Ibarra</h2><p data-t="about"></p><div class="reach"></div><ul></ul><form method="dialog"><button data-t="back"></button></form></dialog>
+<dialog id="typing" aria-labelledby="typing-name">
+  <h2 id="typing-name" data-t="test"></h2>
+  <dl><div><dt data-t="wpm"></dt><dd class="wpm">0</dd></div><div><dt data-t="accuracy"></dt><dd class="right">100%</dd></div><div><dt data-t="best"></dt><dd class="best">–</dd></div></dl>
+  <div class="copy"><p aria-hidden="true"></p><input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+  <p class="say" role="status"></p>
+  <form method="dialog"><button type="button" class="more" data-t="more"></button><button data-t="back"></button></form>
+</dialog>
+<script type="module" src="/src/boot.js"></script>
+</body>
 </html>
