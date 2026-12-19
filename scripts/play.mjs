@@ -162,6 +162,8 @@ async function phone() {
   ok('phone: no sideways scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
 async function variants() {
+  const m = await open({ viewport: { width: 960, height: 900 } });
+  ok('medium window: the die button has its own background', await m.evaluate(() => { const s = getComputedStyle(document.querySelector('#dice-open')); return s.display !== 'none' && s.backgroundColor === getComputedStyle(document.querySelector('nav')).backgroundColor; })); await shot(m, '6-medium'); await m.context().close();
   const a = await open({}, true, '&painted');
   ok('?painted opens in colour', await a.evaluate(() => __t.places.every((s) => __t.wet(...s.at) > 0.9 && __t.wet(...s.at, true) > 0.9))); await shot(a, '8-painted'); await a.context().close();
   const n = await open({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); await n.click('#lang');
