@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Joshua Santiago Ibarra, software developer in Puerto Rico</title>
-<meta name="description" content="Full-stack developer in Puerto Rico, open to work: TypeScript, React, Node.js and PostgreSQL, in English and Spanish. Roll a die over a Puerto Rico made of keycaps, or read the short version.">
+<meta name="description" content="Full-stack developer in Puerto Rico, open to work: TypeScript, React, Node.js and PostgreSQL, in English and Spanish. My work, projects and research, on an old PC with two cats.">
 <meta name="author" content="Joshua Santiago Ibarra">
 <meta name="theme-color" content="#d98a80">
 <link rel="canonical" href="https://josanti.vercel.app/">
@@ -12,20 +12,22 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://josanti.vercel.app/">
 <meta property="og:title" content="Joshua Santiago Ibarra, software developer">
-<meta property="og:description" content="You’re the die. Roll over a Puerto Rico made of keycaps and find my work.">
+<meta property="og:description" content="Open to work. My projects, research and skills, on an old PC with two cats.">
 <meta property="og:image" content="https://josanti.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Puerto Rico made of keycaps on a blue desk mat, with a twenty-sided die and the name Joshua Santiago Ibarra.">
+<meta property="og:image:alt" content="An old PC with two cats on a sunny table. Its green screen says: Hi, I’m Joshua. I build web software in Puerto Rico.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/src/style.css">
-<noscript><style>canvas, #hint, #load, #start, #open-list, #lang, #sound, dialog form { display: none !important; } #who { opacity: 1; } #list { display: block; position: fixed; inset: 0; overflow-y: auto; }</style></noscript>
+<noscript><style>canvas, #hint, #load, #screen, #disk, .exit, #how, #open-list, #lang, #sound, dialog form { display: none !important; } #who { opacity: 1; } #list { display: block; position: fixed; inset: 0; overflow-y: auto; }</style></noscript>
 </head>
 <body>
-<canvas id="c" aria-label="An old PC on a table, and Puerto Rico made of keycaps. You roll a die over the keys. Everything here is also in the short version."></canvas>
-<button type="button" id="start" data-t="start"></button>
-<canvas id="intro" aria-hidden="true" hidden></canvas>
+<canvas id="c" aria-label="An old PC with two cats on a sunny table. Everything on its screen is also in the short version."></canvas>
+<main id="screen" hidden><div class="said" aria-live="polite"></div><div class="over"></div></main>
+<button type="button" id="disk" hidden></button>
 <header>
+  <button type="button" id="leave" class="exit"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M11 4v5h9v6h-9v5l-8-8z"/></svg><span data-t="back"></span></button>
+  <button type="button" id="eject" class="exit"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4l8 10H4zM4 17h16v3H4z"/></svg><span data-t="eject"></span></button>
   <div id="who"><h1>Joshua Santiago Ibarra</h1><p data-t="role"></p></div>
   <nav><a href="/resume.pdf" target="_blank" rel="noopener" class="cv" data-t="cv"></a><button type="button" id="open-list" data-t="list"></button><a href="mailto:joshuasantiago111@gmail.com" data-t="email"></a><button type="button" id="lang" data-t="other"></button><button type="button" id="sound"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12"/><path class="off" d="M16.5 9.5l5 5m0-5l-5 5"/></svg><span></span></button></nav>
 </header>
@@ -33,6 +35,7 @@
 <p id="you" aria-hidden="true" data-t="you"></p>
 <p id="load">…</p>
 <p id="hint"><span class="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> <span data-t="roll"></span> <kbd data-t="space"></kbd> <span data-t="toss"></span> <kbd>R</kbd> <span data-t="again"></span>. <span data-t="point"></span></span><span class="touch" data-t="touch"></span></p>
+<p id="how"><b></b> <span class="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> <span data-t="roll"></span> <kbd data-t="space"></kbd> <span data-t="toss2"></span></span><span class="touch" data-t="drag"></span></p>
 <section id="card" aria-live="polite" hidden><h2></h2><div class="words"></div></section>
 <div id="dice" hidden><button type="button" id="dice-open" aria-expanded="false" aria-controls="tray"><span></span><b data-t="pick"></b></button><div id="tray" role="group"><div class="shapes"></div><div class="paints"></div></div></div>
 <p id="toast" role="status"></p>

@@ -40,9 +40,10 @@ gx, gz = np.meshgrid((np.arange(W * D) + .5) / D - W / 2, (np.arange(H * D) + .5
 raw = height(gx, gz); hill = soft(np.maximum(raw, 0) * (land > .5), 9) / np.maximum(soft((land > .5).astype(float), 9), .25)
 at = lambda a, x, z: float(a[min(H * D - 1, max(0, int((z + H / 2) * D))), min(W * D - 1, max(0, int((x + W / 2) * D)))])
 
-# The eight stops are big keys, two rows tall. Research and education stand where they happened, in Mayagüez.
-# id: left edge in quarter keys, first row, width in quarter keys. Row 0 is centred on z = 0.
-STOPS = {'research': (-86, -2, 14), 'education': (-86, 0, 16), 'projects': (-58, -5, 14), 'contact': (-52, 2, 15), 'skills': (-30, -1, 11), 'isef': (-12, -5, 9), 'hobbies': (-6, 2, 13), 'work': (24, -2, 10)}
+# The seven stops are big keys in three groups, so a short trip tells the story. The die lands between the first two.
+# Built, in the middle and biggest: work, projects. Learned, in the west: research and education stand where they happened, in Mayagüez. Personal, in the east: contact, hobbies.
+# id: left edge in quarter keys, first row, width in quarter keys, rows. Row 0 is centred on z = 0.
+STOPS = {'work': (-34, 0, 16, 3), 'projects': (6, -4, 20, 3), 'research': (-86, -2, 16, 2), 'education': (-86, 0, 16, 2), 'skills': (-64, -1, 13, 2), 'contact': (36, -1, 17, 2), 'hobbies': (39, -3, 14, 2)} # each needs land behind it, or the die rolls off the back into the sea
 Q = P / 4; keys = []
 def top(x, z): return .5 + 1.75 * (min(1150, max(0, at(hill, x, z))) / 1150) ** .85
 def key(a, n, r, kind, rows=1, stop=None):
@@ -73,12 +74,12 @@ for r in range(-9, 8):
         if runs[i][0] - runs[i - 1][1] < 3: runs[i - 1][1] = runs.pop(i)[1]
     for a, b in runs:
         if 2 <= b - a < 4: b = a + 4
-        cut = sorted((s, s + n) for s, r0, n in STOPS.values() if r0 <= r < r0 + 2 and s < b and s + n > a); p, left = a, True
+        cut = sorted((s, s + n) for s, r0, n, h in STOPS.values() if r0 <= r < r0 + h and s < b and s + n > a); p, left = a, True
         for s, e in cut: fill(p, s, r, left, False); p, left = e, False
         fill(p, b, r, left, True)
-for id, (a, r, n) in STOPS.items(): key(a, n, r, 'stop', 2, id)
-for id, (a, r, n) in STOPS.items():          # level ground round each stop
-    x, z, w, h = (a + n / 2) * Q, (r + .5) * P, n * Q / 2, P; t = top(x, z)
+for id, (a, r, n, h) in STOPS.items(): key(a, n, r, 'stop', h, id)
+for id, (a, r, n, rows) in STOPS.items():         # level ground round each stop
+    x, z, w, h = (a + n / 2) * Q, (r + (rows - 1) / 2) * P, n * Q / 2, rows * P / 2; t = top(x, z)
     for k in keys:
         d = math.hypot(max(0, abs(k[0] - x) - w), max(0, abs(k[1] - z) - h)); f = max(0, 1 - d / 3.4); k[4] = round(k[4] + (t - k[4]) * f * f * (3 - 2 * f), 3)
 assert len(STOPS) == sum(k[5] == 'stop' for k in keys)

@@ -1,5 +1,6 @@
 // Puerto Rico, made of keycaps. Every key goes down under the die, makes its own sound and gets its paint.
-import { RAPIER, THREE, scene, world } from './stage.js';
+import { THREE } from './stage.js';
+import { RAPIER, land, world } from './sea.js';
 import { paint, std } from './case.js';
 import { of, onLang } from './lang.js';
 import { places } from './places.js';
@@ -42,7 +43,7 @@ export const plastic = new THREE.MeshStandardMaterial({ roughness: 0.46 });
 const groups = new Map(), m4 = new THREE.Matrix4(), tint = new THREE.Color();
 for (const k of keys) if (!k.stop) (groups.get(k.n) || groups.set(k.n, []).get(k.n)).push(k);
 for (const [n, list] of groups) {
-  const o = new THREE.InstancedMesh(cap(n * Q, P), plastic, list.length); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o);
+  const o = new THREE.InstancedMesh(cap(n * Q, P), plastic, list.length); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; land.add(o);
   list.forEach((k, i) => { k.o = o; k.at = i; });
 }
 /* The signs on them: one sheet of letters and pictures, 8 by 8 */
@@ -74,19 +75,19 @@ const signs = keys.filter((k) => !k.stop), leaf = new THREE.PlaneGeometry(0.78, 
 { const a = leaf.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, -0.1 * (1 - Math.min(1, (a.getX(i) ** 2 + a.getZ(i) ** 2) / 0.22)) + 0.016); }
 const ink = new THREE.MeshStandardMaterial({ map: sheet, transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
 ink.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = (uv + cell) / 8.;'); };
-const marks = new THREE.InstancedMesh(leaf, ink, signs.length); marks.receiveShadow = true; marks.frustumCulled = false; marks.renderOrder = 2; scene.add(marks);
+const marks = new THREE.InstancedMesh(leaf, ink, signs.length); marks.receiveShadow = true; marks.frustumCulled = false; marks.renderOrder = 2; land.add(marks);
 { const cell = new Float32Array(signs.length * 2); signs.forEach((k, i) => { const n = k.sign.length === 1 ? k.sign.charCodeAt(0) - 65 : 26 + PICTURES.indexOf(k.sign); cell.set([n % 8, 7 - Math.floor(n / 8)], i * 2); k.mark = i; }); leaf.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 2)); }
 
-/* The eight stops: big keys with their name on them */
+/* The seven stops: big keys with their name on them */
 const face = (p, w, d) => paint(Math.round(w * 110), Math.round(d * 110), (g, W, H) => {
   const s = of(p, 'sign'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#3a1f1c'; let size = H * 0.6; g.font = `800 ${size}px "National Park"`; size *= Math.min(1, (W * 0.96) / g.measureText(s).width); g.font = `800 ${size}px "National Park"`; g.fillText(s, W / 2, H / 2 + size * 0.07);
 });
 export const stops = places.map((p) => {
   const k = keys.find((q) => q.stop === p.id), w = k.hw * 2, d = k.hd * 2, o = new THREE.Group(), body = new THREE.Mesh(cap(w, d, { dish: 0.05, N: 40 }), std(p.paint, { roughness: 0.42 }));
   const name = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.75, d - 0.75), std('#ffffff', { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); name.rotation.x = -Math.PI / 2; name.position.y = 0.012; name.receiveShadow = true; name.renderOrder = 2; body.castShadow = body.receiveShadow = true;
-  o.add(body, name); o.position.set(k.x, k.top, k.z); scene.add(o); k.o = o;
+  o.add(body, name); o.position.set(k.x, k.top, k.z); land.add(o); k.o = o;
   onLang(() => { name.material.map?.dispose(); name.material.map = face(p, w - 0.75, d - 0.75); name.material.needsUpdate = true; });
-  return { p, k, at: [k.x, k.z], land: [k.x, k.z - 1.4] }; // land: the back of the key, so the die doesn't hide its name
+  return { p, k, at: [k.x, k.z], land: [k.x, k.z - (k.rows > 2 ? 1.7 : 1.4)] }; // land: the back of the key, so the die doesn't hide its name
 });
 
 /* Drawing a key where it is, in the paint it has */

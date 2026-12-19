@@ -66,7 +66,7 @@ const aged = () => {
 };
 
 export function terminal(SW, SH, screen) {
-  const o = new THREE.Group(), BW = Math.max(SW + 3.2, 14.6), FH = SH + 3.7, bump = grain();
+  const o = new THREE.Group(), BW = Math.max(SW + 3.2, 14.6), FH = SH + 4.15, bump = grain();
   const plastic = std('#ffffff', { map: aged(), bumpMap: bump, bumpScale: 1.1, roughness: 0.46 }), dark = std(C.cocoa, { bumpMap: bump, bumpScale: 0.6, roughness: 0.55 });
   const Y = 2.7, cz = -Math.sin(TILT) * FH, cy = Y + Math.cos(TILT) * FH, fz = Math.cos(SLOPE) * DECK, fy = Y - Math.sin(SLOPE) * DECK;
   const out = { o, BW, SW, SH, top: [cz, cy], front: fz };
@@ -81,7 +81,7 @@ export function terminal(SW, SH, screen) {
 
   // The face: a dark frame with the glass in it. The case's bevel stands 0.45 proud, so everything starts there.
   const face = new THREE.Group(); face.position.set(0, Y, 0); face.rotation.x = -TILT; face.translateZ(B); o.add(face); out.face = face;
-  const my = 2.6 + SH / 2, ring = round(SW + 1.35, SH + 1.35, 1.05); ring.holes.push(round(SW + 0.1, SH + 0.1, 0.75, new THREE.Path()));
+  const my = 3.05 + SH / 2, ring = round(SW + 1.35, SH + 1.35, 1.05); ring.holes.push(round(SW + 0.1, SH + 0.1, 0.75, new THREE.Path()));
   face.add(mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.62, bevelSize: 0.16, bevelThickness: 0.16, bevelSegments: 5, curveSegments: 14 }), dark, { at: [0, my, 0] }));
   const round_ = shade(SW + 1.5, SH + 1.5, 1.1, 0.8, 0.4); round_.position.set(0, my - 0.12, 0.012); face.add(round_);
   o.add(under(BW - 0.2, fz + 8, 0.8, 0.85, 1.1)); o.children.at(-1).position.z = (fz - 8) / 2;
@@ -109,11 +109,14 @@ export function terminal(SW, SH, screen) {
   // Where the two halves of the case meet
   const seam = std('#a58c63', { roughness: 0.9 }); o.add(mesh(new THREE.BoxGeometry(BW - 1.1, 0.05, 0.05), seam, { at: [0, cy + B - 0.005, cz - 3.6] }));
   const flat = [Math.PI / 2, 0, 0], lx = SW / 2 - 1.45;
-  face.add(mesh(new THREE.CylinderGeometry(0.25, 0.29, 0.14, 28), dark, { turn: flat, at: [lx, 0.94, 0.06] }), mesh(new THREE.SphereGeometry(0.16, 20, 12), std('#e8341c', { emissive: '#ff2a0c', emissiveIntensity: 0.7, roughness: 0.15 }), { at: [lx, 0.94, 0.12] }));
+  face.add(mesh(new THREE.CylinderGeometry(0.25, 0.29, 0.14, 28), dark, { turn: flat, at: [lx, 0.94, 0.06] }), mesh(new THREE.SphereGeometry(0.16, 20, 12), out.lamp = std('#e8341c', { emissive: '#ff2a0c', emissiveIntensity: 0.7, roughness: 0.15 }), { at: [lx, 0.94, 0.12] }));
   // The bell's grille, and the joint between the screen half and the keyboard half
   const hole = std('#2c1815', { roughness: 1 }), from = px + pw / 2 + 0.75, slots = Math.floor((lx - 0.75 - from) / 0.3) + 1;
   for (let i = 0; i < slots; i++) { const s = new THREE.ExtrudeGeometry(round(0.11, 0.72, 0.05), { depth: 0.012, bevelEnabled: false }); face.add(mesh(s, hole, { at: [from + i * 0.3, 0.94, 0.004] })); }
   face.add(mesh(new THREE.BoxGeometry(BW - 0.75, 0.075, 0.03), hole, { at: [0, 0.2, 0] }), mesh(new THREE.BoxGeometry(BW - 0.75, 0.04, 0.05), std('#fff3da', { roughness: 0.4 }), { at: [0, 0.14, 0] }));
+  // The disk drive: a slot just under the screen
+  out.slot = [SW / 2 - 2.45, 1.85]; const lips = new THREE.ExtrudeGeometry(round(4.75, 0.44, 0.12), { depth: 0.03, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 3, curveSegments: 8 });
+  face.add(mesh(lips, dark, { at: [...out.slot, 0] }), mesh(new THREE.BoxGeometry(4.24, 0.17, 0.02), hole, { at: [...out.slot, 0.066] }));
   const knob = new THREE.Group(); knob.scale.setScalar(0.86); knob.position.set(SW / 2 - 0.1, 0.94, 0.02);
   knob.add(mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.22, 40), dark, { turn: flat, at: [0, 0, 0.1] }), mesh(new THREE.CylinderGeometry(0.4, 0.46, 0.5, 14), std(C.cream), { turn: flat, at: [0, 0, 0.4] }), mesh(new THREE.BoxGeometry(0.1, 0.36, 0.06), std(C.cocoa), { at: [0, 0.2, 0.65] }));
   face.add(knob); out.knob = knob;
@@ -198,7 +201,7 @@ function cap({ u, row, w }) {
   return g;
 }
 
-/** Small things beside the terminal: a snake plant and a stack of floppy disks. */
+/** Small things beside the terminal: a snake plant and a stack of floppy disks. The one marked "keycaps" comes loose, as o.disk. */
 export function props(x) {
   const o = new THREE.Group(), plant = new THREE.Group(); o.position.x = x; plant.position.set(-1.1, 0, -5.4); o.add(plant);
   const pot = new THREE.LatheGeometry([[0, 0], [1.25, 0], [1.4, 0.12], [1.75, 2.5], [1.86, 2.62], [1.86, 3], [1.62, 3], [1.55, 2.5], [0, 2.4]].map((p) => new THREE.Vector2(...p)), 48);
@@ -226,7 +229,7 @@ export function props(x) {
       g.fillStyle = '#120d0c'; g.strokeStyle = '#8b6f63'; g.lineWidth = 10; g.beginPath(); g.arc(256, 276, 62, 0, 7); g.fill(); g.stroke();
       g.beginPath(); g.roundRect(230, 370, 52, 118, 26); g.fill();
     }) });
-    o.add(mesh(new THREE.BoxGeometry(4, 0.13, 4), [sleeve, sleeve, art, sleeve, sleeve, sleeve], { at: [0.1, 0.08 + i * 0.16, 2.2], turn: [0, ry, 0] }));
+    const one = mesh(new THREE.BoxGeometry(4, 0.13, 4), [sleeve, sleeve, art, sleeve, sleeve, sleeve], { at: [0.1, 0.08 + i * 0.16, 2.2], turn: [0, ry, 0] }); if (i === 2) o.disk = one; else o.add(one);
   });
   return o;
 }

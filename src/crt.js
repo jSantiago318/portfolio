@@ -3,10 +3,14 @@ import * as THREE from 'three';
 export const CW = 28, CH = 56, PAD = 40;
 export const PHOSPHOR = [[0.42, 1, 0.55], [1, 0.62, 0.16], [0.80, 0.93, 1]];
 
-/** Breaks text into lines no longer than n. */
-export const wrap = (s, n) => s.split(' ').reduce((a, w) => { const l = a.at(-1); if ((l + ' ' + w).trim().length <= n) a[a.length - 1] = (l + ' ' + w).trim(); else a.push(w); return a; }, ['']);
+/** Breaks text into lines: the first no longer than a, the others no longer than b. */
+const hang = (s, a, b) => s.split(' ').reduce((l, w) => { const i = l.length - 1; if (!l[i]) l[i] = w; else if ((l[i] + ' ' + w).length <= (i ? b : a)) l[i] += ' ' + w; else l.push(w); return l; }, ['']);
+export const wrap = (s, n) => hang(s, n, n);
 
-export function makeScreen(renderer, cols, rows) {
+/** Where the dots are on each side of a die. */
+const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+/** tall: how many rows a menu line takes. */
+export function makeScreen(renderer, cols, rows, tall = 1) {
   const W = cols * CW + PAD * 2, H = rows * CH + PAD * 2;
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas); tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.colorSpace = THREE.NoColorSpace;
@@ -24,7 +28,7 @@ export function makeScreen(renderer, cols, rows) {
       void main() {
         vec2 c = u - .5;
         vec4 here = texture2D(tex, u); float t = here.r;
-        float halo = textureLod(tex, u, 3.).r * .17 + textureLod(tex, u, 4.6).r * .30 + textureLod(tex, u, 6.4).r * .28; halo *= 1. - .88 * here.b; // a button's own letters stay dark
+        float halo = textureLod(tex, u, 3.).r * .11 + textureLod(tex, u, 4.6).r * .20 + textureLod(tex, u, 6.4).r * .24; halo *= 1. - .88 * here.b; // a button's own letters stay dark
         float line = .90 + .10 * sin(u.y * rows * 6.28318 * 8.);
         float roll = 1. + .035 * smoothstep(.12, 0., abs(fract(u.y + time * .07) - .5));
         float edge = smoothstep(.95, .2, length(c * vec2(1.15, 1.1)));
@@ -42,52 +46,59 @@ export function makeScreen(renderer, cols, rows) {
       }`,
     toneMapped: false,
   });
-  const font = (big) => `${big ? CH * 2.1 : CH * 1.08}px VT323, monospace`;
+  const font = (big, k = 1) => `${big ? CH * 2.1 : CH * 1.08 * k}px VT323, monospace`;
 
+  const button = (b, x, y) => { me.lines.push({ text: ` ${b.label} `, x, y, link: me.links.length }); me.links.push({ ...b, x, y, w: b.label.length + 2, h: 1 }); };
+  const lay = (blocks, room, from) => {
+    me.lines = []; me.links = []; let y = from; const M = 1, n = cols - M * 2, thin = cols < 40;
+    const put = (text, o = {}) => { me.lines.push({ text, x: M, y, level: 0.86, ...o }); y += o.big ? 2 : 1; };
+    for (const b of blocks) {
+      if (b.big) for (const l of wrap(b.big, Math.floor(n / 2))) put(l, { big: true, level: 1 });
+      if (b.p) { if (!b.tight) y += room; for (const l of wrap(b.p, n)) put(l, { level: b.dim ? 0.62 : 0.86 }); }
+      if (b.rows) { y += room; const w = Math.max(...b.rows.map((r) => r[0].length)) + 2; for (const [k, s] of b.rows) { const own = thin ? k.length + 1 : w; me.lines.push({ text: k, x: M, y, level: 0.62 }); hang(s, n - own, thin ? n - 2 : n - w).forEach((l, i) => { me.lines.push({ text: l, x: M + (i && thin ? 2 : own), y, level: 0.9 }); y++; }); } }
+      if (b.go?.length) { y += 1; let x = M; const gap = b.go.reduce((a, l) => a + l.label.length + 4, -2) > n ? 1 : 2; for (const l of b.go) { if (x > M && x + l.label.length + 2 > cols - M) { x = M; y += 2; } button(l, x, y); x += l.label.length + 2 + gap; } y += 1; }
+      if (b.call) { // the one big button, with a pair of dice on it. On a narrow screen the dice stand in for the small words.
+        y += thin ? 0.5 : 0.7; const l = b.call, h = thin ? 2.2 : 2.3, i = me.links.length, end = M + 1 + l.label.length * 2, w = thin ? n : end + l.what.length + 11 - M;
+        me.links.push({ ...l, x: M, y, w, h, bar: true, call: true }); me.lines.push({ text: l.label, x: M + 1, y: y + (h - 2) / 2, big: true, level: 1, bar: i }, ...(thin ? [] : [{ text: l.what, x: end + 1, y: y + (h - 1) / 2, level: 1, bar: i }])); y += h + (thin ? 0.25 : 0.5);
+      }
+      if (b.list) { if (!blocks.some((o) => o.call)) y += 1; const w = Math.max(...b.list.map((l) => l.label.length)) + 3, k = thin ? 1 : Math.min(1.15, (n - 1) / (w + Math.max(...b.list.map((l) => l.what.length)))); for (const l of b.list) { const i = me.links.length, h = thin ? 2 : tall, at = y + (thin ? 0 : (h - 1) / 2); me.links.push({ ...l, x: M, y, w: n, h, bar: true }); me.lines.push({ text: l.label, x: M + 1, y: at, level: 1, bar: i, k }, { text: l.what, x: M + 1 + (thin ? 0 : w * k), y: thin ? y + 1 : at, level: thin ? 0.7 : 0.84, bar: i, k }); y += h; } }
+    }
+    return (me.free = y);
+  };
   const me = { cols, rows, W, H, glass, dirty: true, busy: 0,
-    lines: [], shown: 0, total: 0, prompt: '', caret: true, links: [], hot: -1, extra: null,
-    /** Lays blocks out on the grid from a row down. Returns the first free row. */
-    set(blocks, from = 1) {
-      me.lines = []; me.links = []; let y = from; const M = 1, n = cols - M * 2;
-      const put = (text, o = {}) => { me.lines.push({ text, x: M, y, level: 0.86, ...o }); y += o.big ? 2 : 1; };
-      const button = (label, act, x, o = {}) => { me.lines.push({ text: ` ${label} `, x, y, level: 0.86, link: me.links.length }); me.links.push({ label, act, x, y, w: label.length + 2, ...o }); };
-      blocks.forEach((b, i) => {
-        if (b.gap) { y += b.gap; return; }
-        if (b.big) for (const l of wrap(b.big, Math.floor(n / 2))) put(l, { big: true, level: 1 });
-        if (b.dim) { for (const l of wrap(b.dim, n)) put(l, { level: 0.66 }); }
-        if (b.p) { if (i && !b.tight) y += b.tight ? 0 : me.roomy; for (const l of wrap(b.p, n)) put(l); }
-        if (b.rows) { y += me.roomy; const w = Math.max(...b.rows.map((r) => r[0].length)) + 2; for (const [k, s] of b.rows) { me.lines.push({ text: k, x: M, y, level: 0.62 }); for (const l of wrap(s, n - w)) { me.lines.push({ text: l, x: M + w, y, level: 0.86 }); y++; } } }
-        if (b.go) { y += me.roomy || 1; let x = M; for (const [label, act] of b.go) { if (x > M && x + label.length + 2 > cols - M) { x = M; y += me.roomy ? 2 : 1; } button(label, act, x, { out: true }); x += label.length + 4; } y++; }
-        if (b.menu) { y += 1; const two = cols > 40, per = two ? Math.ceil(b.menu.length / 2) : b.menu.length, col = Math.floor(n / 2), top = y, wide = Math.max(...b.menu.map((m) => m[0].length)) + (two ? 3 : 4);
-          b.menu.forEach(([label, what, act], k) => { const x = M + Math.floor(k / per) * col; y = top + (k % per); button(label, act, x); me.lines.push({ text: what, x: x + wide, y, level: 0.66 }); }); y = top + per; }
-      });
-      me.free = y; me.total = me.lines.reduce((a, l) => a + l.text.length, 0); me.shown = 0; me.dirty = true; return y;
+    lines: [], shown: 0, total: 0, links: [], hot: -1, extra: null, faces: [5, 3], roll: 0, // faces: what the two dice on the big button show
+    /** Lays blocks out on the grid, and buttons along the bottom. Gives up the empty lines first if it doesn't fit. */
+    set(blocks, foot = []) {
+      for (const [room, from] of [[1, 1], [1, 0], [0, 1], [0, 0]]) if (lay(blocks, room, from) <= rows - (foot.length ? 2 : 0)) break;
+      if (foot[1] && foot[0].label.length + foot[1].label.length + 6 > cols) foot[1].label = foot[1].short;
+      foot.forEach((b, i) => button(b, i ? cols - 3 - b.label.length : 1, rows - 1));
+      me.total = me.lines.reduce((n, l) => n + l.text.length, 0); me.shown = 0; me.hot = -1; me.dirty = true;
     },
-    roomy: 1,
-    corner(label, act) { const w = label.length + 2, x = cols - 1 - w, y = rows - 1; me.lines.push({ text: ` ${label} `, x, y, level: 0.86, link: me.links.length }); me.links.push({ label, act, x, y, w }); me.total += w; },
     draw() {
       g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic';
-      let left = me.shown;
+      let left = me.shown; const bar = me.links[me.hot]?.bar && left > 0 ? me.links[me.hot] : null;
+      if (bar) { g.fillStyle = '#f0f'; g.fillRect(PAD + bar.x * CW, PAD + bar.y * CH + 3, bar.w * CW, bar.h * CH - 5); }
+      const call = left > 0 && me.links.find((l) => l.call), dark = (l) => l.link !== undefined || (bar && l.bar === me.hot) || (call && me.links[l.bar] === call);
+      if (call) {
+        const lit = call === bar ? '#f0f' : '#8c00ff', d = CH * 1.5, top = PAD + (call.y + call.h / 2) * CH; g.fillStyle = lit; if (call !== bar) g.fillRect(PAD + call.x * CW, PAD + call.y * CH + 3, call.w * CW, call.h * CH - 5);
+        me.faces.forEach((n, i) => { g.save(); g.translate(PAD + (call.x + call.w) * CW - d * (i ? 0.85 : 2.1), top + (i ? 2 : -2)); g.rotate(i ? 0.16 : -0.12); g.fillStyle = '#00f'; g.beginPath(); g.roundRect(-d / 2, -d / 2, d, d, d * 0.2); g.fill(); g.fillStyle = lit; for (const [x, y] of PIPS[n]) { g.beginPath(); g.arc(x * d * 0.27, y * d * 0.27, d * 0.1, 0, 7); g.fill(); } g.restore(); });
+      }
       for (const l of me.lines) {
         if (left <= 0) break;
         const s = l.text.slice(0, Math.ceil(left)); left -= l.text.length;
-        const k = l.big ? 2 : 1, x = PAD + l.x * CW, y = PAD + l.y * CH, v = Math.round((l.level) * 255);
-        g.font = font(l.big);
-        if (l.link !== undefined) { const on = me.hot === l.link; g.fillStyle = on ? '#f0f' : `rgb(${v},0,255)`; g.fillRect(x, y + 4, s.length * CW, CH - 7); g.fillStyle = '#00f'; } else g.fillStyle = `rgb(${v},0,0)`;
+        const k = l.big ? 2 : l.k || 1, x = PAD + l.x * CW, y = PAD + (l.y - (l.big ? 0 : (k - 1) / 2)) * CH; g.font = font(l.big, k);
+        if (l.link !== undefined) { g.fillStyle = me.hot === l.link ? '#f0f' : '#8c00ff'; g.fillRect(x, y + 4, s.length * CW, CH - 7); }
+        g.fillStyle = dark(l) ? '#00f' : `rgb(${Math.round(l.level * 255)},0,0)`;
         for (let i = 0; i < s.length; i++) if (s[i] !== ' ') { g.save(); g.translate(x + (i + 0.5) * CW * k, y + CH * k * 0.79); g.scale(1.16, 1); g.textAlign = 'center'; g.fillText(s[i], 0, 0); g.restore(); }
       }
-      me.extra?.(g, { CW, CH, PAD, W, H, font });
-      if (me.prompt !== null) {
-        const y = PAD + (rows - 1) * CH, s = '> ' + me.prompt; g.font = font(); g.fillStyle = '#fff'; g.textAlign = 'center';
-        [...s].forEach((c, i) => { if (c !== ' ') { g.save(); g.translate(PAD + (1 + i + 0.5) * CW, y + CH * 0.79); g.scale(1.16, 1); g.fillText(c, 0, 0); g.restore(); } });
-        if (me.caret) g.fillRect(PAD + (1 + s.length) * CW + 2, y + 6, CW - 2, CH - 12);
-      }
+      me.extra?.(g, { font });
       tex.needsUpdate = true; me.dirty = false; me.busy = 1.2;
     },
     /** Moves the typing-out along and lets the old letters fade. */
     tick(dt, still) {
       if (me.shown < me.total) { me.shown = still ? me.total : Math.min(me.total, me.shown + dt * 1100); me.dirty = true; }
       if (me.dirty) me.draw();
+      else if (!still && me.links.some((l) => l.call) && (me.roll += dt) > 1.8) { me.roll = 0; me.faces = me.faces.map((n) => 1 + ((n + (Math.random() * 5 | 0)) % 6)); me.draw(); me.busy = 0.4; } // another number each time
       glass.uniforms.time.value += still ? 0 : dt;
       if (me.busy <= 0) return; me.busy -= dt;
       fade.uniforms.old.value = old.texture; fade.uniforms.keep.value = still ? 0 : Math.exp(-dt * 17);

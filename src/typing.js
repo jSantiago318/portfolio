@@ -1,14 +1,14 @@
-// The typing test on the PC's keyboard: type a short text, see your words per minute. The PC's keys go down with yours.
+// The typing test: type a short text, see your words per minute. The keys of the PC, or of the small keyboard on the table, go down with yours.
 import { lang, t } from './lang.js';
 
 const TEXTS = {
   en: [
-    'Roll a die across the island and every key sings. Each letter you type in here also goes down on the old keyboard below.',
+    'Roll a die across the table and see what number comes up. Each letter you type in here also goes down on the keyboard below.',
     'Painting a keycap takes patience. Sand it, prime it, brush on thin coats, let each one dry, and seal it before it goes back on the board.',
     'The bus is late, the coffee is hot, and two cats are asleep on the keyboard. There is still time to fix one more bug before lunch.',
   ],
   es: [
-    'Rueda el dado por la isla y cada tecla canta. Cada letra que escribes aquí baja también en el teclado viejo de abajo.',
+    'Rueda el dado por la mesa y mira qué número sale. Cada letra que escribes aquí baja también en el teclado de abajo.',
     'Pintar una tecla pide paciencia. Lija, prepara la base, pinta capas finas, deja secar cada una y séllala antes de ponerla en su sitio.',
     'La guagua viene tarde, el café está caliente y dos gatos duermen sobre el teclado. Queda tiempo para arreglar un error antes de almorzar.',
   ],
@@ -17,7 +17,7 @@ const TEXTS = {
 const bare = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'");
 const $ = (s) => document.querySelector('#typing ' + s);
 
-/** board: the PC's keyboard. ready() runs just before the first text shows. */
+/** board: the keyboard whose keys go down, with tap() and wave(). ready() runs just before the first text shows. */
 export function typingTest(board, ready) {
   const box = document.querySelector('#typing'), input = $('input'), copy = $('.copy p'), say = $('.say');
   let text = '', typed = '', turn = Math.floor(Math.random() * 3), start = 0, end = 0, hits = 0, misses = 0, ticking = 0, best = 0;

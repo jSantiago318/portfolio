@@ -7,6 +7,6 @@ face.load().then((f) => self.fonts.add(f)).catch(() => {});
 let canvas, hear;
 onmessage = ({ data }) => {
   if (data.canvas) canvas = data.canvas;
-  else if (data.go) { hear = run(canvas, data.go, (what, stats) => postMessage({ what, stats })); hear({ ready: true }); }
+  else if (data.go) hear = run(canvas, data.go, (what, stats) => postMessage({ what, stats }));
   else hear?.(data);
 };

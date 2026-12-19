@@ -11,5 +11,5 @@ const words = {
     .replace('<div class="reach"></div>', () => `<div class="reach">${reach()}</div>`),
 };
 
-// The 3D libraries are one big file on purpose: nothing can start without all of it.
+// Two big files on purpose: the PC with three.js, and the island with its physics, which only loads when the disk is opened.
 export default defineConfig({ plugins: [words], build: { chunkSizeWarningLimit: 6000 } });

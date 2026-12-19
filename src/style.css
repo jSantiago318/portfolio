@@ -8,14 +8,18 @@ html, body { height: 100%; overflow: hidden; background: #d98a80; color: var(--i
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; cursor: grab; }
 #c { opacity: 0; transition: opacity .4s; } [data-ready] #c { opacity: 1; }
 #intro { z-index: 2; cursor: pointer; } #intro[hidden] { display: none; }
-/* Lies over the button on the PC's glass. Only its outline ever shows. */
-#start { position: fixed; z-index: 1; padding: 0; border: 0; background: none; color: transparent; font-size: 1px; cursor: pointer; } #start[hidden], .started #start, body:not([data-ready]) #start { display: none; }
+/* The real links and buttons, lying over the ones drawn on the PC's glass. Only their outline ever shows. */
+#screen .over > *, #disk { position: fixed; left: 0; top: 0; padding: 0; border: 0; background: none; color: transparent; font-size: 1px; overflow: hidden; cursor: pointer; } #disk[hidden], #screen[hidden], body:not([data-ready]) :is(#screen, #disk) { display: none; }
+#screen .over > :focus-visible { outline-offset: 0; }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 header { position: fixed; inset: 0 0 auto; z-index: 1; display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; pointer-events: none; }
 /* The name is printed on the sea; this one takes over when that is out of view. */
 #who { padding: 8px 16px 9px; border-radius: 8px; background: var(--card); opacity: 0; transition: opacity .4s; }
 .away #who, .flat #who { opacity: 1; }
 h1 { font: 800 22px/1.1 var(--name); }
 #who p { font-size: 16px; line-height: 1.25; }
+/* Back to the PC: from the table, or by taking the disk out again */
+.exit { display: none; align-items: center; gap: 9px; min-height: 50px; padding: 0 18px 0 15px; border: 0; border-radius: 10px; background: var(--cocoa); color: var(--card); box-shadow: 0 2px 0 #2c1512, 0 6px 14px rgb(60 20 14 / 35%); font: 700 17px/1 var(--ui); cursor: pointer; pointer-events: auto; } .keycaps #eject, .table #leave { display: inline-flex; } .exit:hover { background: #64392f; } .exit svg { fill: currentColor; }
 nav { margin-left: auto; padding: 5px; display: flex; gap: 2px; border-radius: 10px; background: var(--cocoa); box-shadow: 0 2px 0 #2c1512, 0 6px 14px rgb(60 20 14 / 35%); white-space: nowrap; pointer-events: auto; }
 nav a, nav button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--card); font: 400 17px/1 var(--ui); text-decoration: none; cursor: pointer; }
 nav a:hover, nav button:hover { background: #64392f; }
@@ -23,16 +27,16 @@ nav svg { fill: currentColor; } nav svg path + path { fill: none; stroke: curren
 #sound { gap: 7px; }
 nav .cv { font-weight: 800; color: var(--ink); background: var(--mango); } nav .cv:hover { background: #ffbd52; }
 #hint { position: fixed; left: calc(50vw - 180px); bottom: 20px; transform: translateX(-50%); padding: 10px 20px 12px; border-radius: 8px; background: var(--card); white-space: nowrap; transition: opacity .6s; pointer-events: none; }
-.rolling #hint, body:not(.table) #hint { opacity: 0; }
-body:not(.table) #dice, body:not(.table.tall) #map { display: none; }
+.rolling #hint, body:not(.keycaps) #hint { opacity: 0; }
+body:not(.play) #dice, body:not(.keycaps.tall) #map { display: none; }
 /* Points at the die until it rolls. */
 #you { position: fixed; z-index: 1; left: 0; top: -14px; padding: 5px 14px 7px; border-radius: 8px; background: var(--cocoa); color: var(--card); font: 800 22px/1 var(--name); pointer-events: none; transition: opacity .3s; }
 #you::after { content: ""; position: absolute; left: calc(50% - 8px); top: calc(100% - 1px); border: 8px solid transparent; border-top-color: var(--cocoa); }
-.rolling #you, .practice #you, body:not(.table) #you { opacity: 0; }
+.rolling #you, .practice #you, body:not(.keycaps) #you { opacity: 0; }
 #map { position: fixed; z-index: 1; inset: 74px auto auto 10px; width: 222px; height: 73px; padding: 0; border-radius: 8px; background: #2d8d9a; box-shadow: 0 2px 8px rgb(60 20 14 / 35%); box-sizing: content-box; border: 4px solid #2d8d9a; cursor: pointer; }
 #load { position: fixed; inset: 0; display: grid; place-items: center; color: var(--card); font: 800 32px/1 var(--name); pointer-events: none; transition: opacity .3s; }
 [data-ready] #load, .flat #load { opacity: 0; }
-.flat canvas, .flat #open-list, .flat #sound, .flat #start, .flat dialog form { display: none; }
+.flat canvas, .flat #open-list, .flat #sound, .flat #screen, .flat #disk, .flat dialog form { display: none; }
 kbd { display: inline-grid; place-items: center; min-width: 30px; height: 30px; margin: 0 3px; padding: 0 8px; border-radius: 5px; background: var(--ink); color: var(--card); font: 700 16px/1 var(--ui); }
 .touch { display: none; }
 @media (pointer: coarse) { .touch { display: inline; } .keys { display: none; } }
@@ -77,7 +81,7 @@ dialog form { display: flex; flex-wrap: wrap; gap: 10px; }
 #typing input { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; opacity: 0; font-size: 18px; cursor: text; }
 #typing .copy:focus-within { outline: 3px solid var(--mango); outline-offset: 2px; }
 #typing .say { min-height: 1.4em; margin: 12px 0 14px; font-weight: 700; }
-.practice header, .practice #map, .practice #card, .practice #dice, .practice #hint, .practice #toast { visibility: hidden; }
+.practice header, .practice #map, .practice #card, .practice #dice, .practice #hint, .practice #how, .practice #toast { visibility: hidden; }
 
 /* The dice picker */
 #dice { position: fixed; z-index: 2; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-family: var(--name); }
@@ -105,12 +109,41 @@ dialog form { display: flex; flex-wrap: wrap; gap: 10px; }
 
 @media (max-width: 760px) {
   header { flex-direction: column-reverse; align-items: stretch; gap: 8px; padding: 10px; } nav { margin: 0; justify-content: space-between; gap: 0; } nav a, nav button { padding: 0 9px; font-size: 16px; } #sound span { position: absolute; clip-path: inset(50%); } #who { align-self: flex-start; display: none; max-width: calc(100% - 64px); padding: 6px 14px 7px; } h1 { font-size: 19px; } #who p { font-size: 15px; text-wrap: balance; }
+  .exit { position: fixed; left: 10px; top: 74px; min-height: 46px; } .tall #eject { top: 166px; }
   #hint { bottom: 20px; display: grid; justify-items: center; width: max-content; max-width: calc(100vw - 20px); white-space: normal; text-align: center; line-height: 1.9; }
   #card { left: 10px; right: 10px; bottom: 10px; width: auto; } #card h2 { padding: 16px 18px 10px; font-size: 24px; } #card .words { padding: 10px 18px; max-height: 34vh; }
   #dice { top: 74px; bottom: auto; right: 10px; gap: 26px; } #tray { order: 1; } #dice-open b { display: none; } #dice-open { padding: 3px !important; }
   dialog { padding: 22px 20px; }
   #typing { margin-top: 10px; padding: 16px 18px; } #typing h2 { font-size: 24px; } #typing dl { gap: 4px 20px; margin: 8px 0 10px; } #typing dd { font-size: 28px; } #typing dt { font-size: 15px; } #typing .copy { padding: 8px 12px; font-size: 20px; line-height: 1.4; } #typing .say { margin: 8px 0; }
 }
-@media (max-height: 480px) { #hint { left: 16px; top: 14px; bottom: auto; transform: none; padding: 9px 14px 11px; font-size: 16px; } }
+@media (max-height: 480px) { #hint { left: 16px; top: 72px; bottom: auto; transform: none; padding: 9px 14px 11px; font-size: 16px; } }
 @media (max-width: 380px) { nav a, nav button { padding: 0 5px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { #card { animation: none; } #who, #toast, #hint { transition: none; } }
+
+/* The table: a quieter set of colours, and nothing that shouts. */
+.table { --ink: #1d2624; --card: #f6f1e6; --cocoa: #1c2624; --link: #c8342b; }
+.swap #c { opacity: 0; transition-duration: .18s; }
+.table nav, .table .exit { box-shadow: none; } .table :is(nav a, nav button, .exit, dialog form button, #card .go):hover { background: #35433f; } .table nav .cv, .table nav .cv:hover { color: var(--ink); background: var(--card); }
+.table #who { background: var(--cocoa); color: var(--card); }
+.table .links a { text-decoration-color: var(--link); } .table dialog::backdrop { background: #1c2624cc; } .table #typing::backdrop { background: none; }
+#how { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 10px 20px 12px; border-radius: 10px; background: var(--cocoa); color: var(--card); white-space: nowrap; transition: opacity .6s; pointer-events: none; }
+#how b { margin-right: 12px; } #how kbd { background: var(--card); color: var(--ink); }
+.rolling #how, body:not(.table) #how { opacity: 0; }
+.table #card h2 { padding: 20px 24px 0; background: none; } .table #card .words { padding: 8px 24px 14px; }
+.table #card { animation-name: rise; } .table #card.right { left: auto; right: 16px; bottom: 80px; } /* above the die button */
+@media (min-width: 761px) and (min-height: 481px) { .table:has(#dice.open) #card.right { bottom: 212px; } } /* and above the dice, when they are out */
+@media (min-width: 761px) and (max-width: 1260px) { #how { bottom: 82px; } }
+@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+.table #toast { top: 88px; width: auto; max-width: calc(100vw - 32px); padding: 12px 22px; border-radius: 8px; background: var(--cocoa); font: 700 24px/1.2 var(--name); -webkit-text-stroke: 0; }
+/* Here the picker is always one button, so it covers nothing. */
+.table #dice-open { display: inline-flex; } .table #tray { display: none; order: -1; } .table #dice.open #tray { display: block; }
+@media (max-width: 760px) {
+  #how { display: grid; justify-items: center; width: max-content; max-width: calc(100vw - 20px); white-space: normal; text-align: center; } #how b { margin: 0; }
+  .table #dice.open #tray { order: 1; } .table #card, .table #card.right { left: 10px; right: 10px; bottom: 10px; } .table #card h2 { padding: 16px 18px 0; } .table #card .words { padding: 6px 18px 12px; max-height: 44dvh; } .table #toast { top: 136px; }
+}
+@media (max-height: 480px) {
+  #how { left: 10px; bottom: 10px; transform: none; padding: 6px 14px 8px; font-size: 16px; } .table #card, .table #card.right { bottom: 10px; }
+  .table:has(#card.right:not([hidden])) #dice { right: auto; left: 10px; align-items: flex-start; } /* the card and the dice never share a side */
+  .table #card h2 { padding-top: 14px; } .table #card .words { max-height: calc(100dvh - 148px); } .table #toast { top: 72px; }
+}
+@media (prefers-reduced-motion: reduce) { .table #card { animation: none; } #how, .swap #c { transition: none; } }

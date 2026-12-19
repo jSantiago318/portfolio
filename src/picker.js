@@ -3,10 +3,13 @@ import { icon } from './dice.js';
 import { onLang, t } from './lang.js';
 import { COLOURS, SIDES, saved } from './solids.js';
 
-/** pick(sides, colour) runs on every change. Returns the choice to start with, which this device remembers. */
+const told = [];
+let sides, colour;
+/** pick(sides, colour) runs on every change. Returns the choice to start with, which this device remembers. The table and the island share one picker. */
 export function picker(pick) {
+  if (told.push(pick) > 1) return [sides, colour];
   const box = document.querySelector('#dice'), open = box.querySelector('#dice-open'), tray = box.querySelector('#tray');
-  let [sides, colour] = saved();
+  [sides, colour] = saved();
   tray.querySelector('.shapes').innerHTML = SIDES.map((n) => `<button type="button" data-n="${n}" aria-label="d${n}">${icon(n)}</button>`).join('');
   tray.querySelector('.paints').innerHTML = COLOURS.map((c) => `<button type="button" data-c="${c[0]}" style="--c:${c[1]}"></button>`).join('');
   const show = () => {
@@ -22,7 +25,7 @@ export function picker(pick) {
     if (b.dataset.n) sides = +b.dataset.n; else colour = COLOURS.find((c) => c[0] === b.dataset.c);
     show();
     try { localStorage.setItem('die', `${sides} ${colour[0]}`); } catch { /* private window */ }
-    pick(sides, colour);
+    for (const f of told) f(sides, colour);
     if (e.detail) b.blur(); // after a click, Space throws the die again instead of pressing this button
     if (b.dataset.n) fold(true);
   };
